@@ -40,6 +40,7 @@ def ingestion(*, publishable=True):
     return Record(
         batch_id="batch_01", company_cnpj="99999999000191", competence="2026-01",
         schema_revision="test", schema_sha256="f" * 64, efd_layout_sha256="e" * 64,
+        parser_version="0.2.0.dev2",
         sources=(original,),
         efd=Record(records=(Record(register="A100", source_line=2, record_id="efd-2",
             parent_record_id="efd-1", raw_line="|A100|00|", raw_values=("A100", "00"), values=values),)),
@@ -140,6 +141,7 @@ def test_failed_batch_is_unpublished_and_serial_retry_does_not_duplicate(tmp_pat
     store.fail_at = None
     receipt = publish_ingestion(result, store, tmp_path)
     assert receipt.status == "COMPLETED"
+    assert store.completed_batch(result.batch_id)["parser_version"] == result.parser_version
     for table in DATA_TABLES:
         assert sum(row["batch_id"] == result.batch_id for row in store.tables[table]) <= 1
     writes = store.writes

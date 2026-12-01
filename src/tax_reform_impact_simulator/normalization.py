@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from hashlib import sha256
+from importlib.metadata import version
 import json
 import re
 
@@ -22,6 +23,7 @@ from .nfse_nacional import (
 )
 
 INGESTION_CONTRACT_VERSION = 1
+PARSER_VERSION = version("tax-reform-impact-simulator")
 _CNPJ = re.compile(r"[0-9A-Z]{12}[0-9]{2}", re.ASCII)
 _CNPJ_WEIGHTS = ((5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2), (6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2))
 
@@ -106,6 +108,7 @@ class IngestionResult:
     schema_revision: str
     schema_sha256: str
     efd_layout_sha256: str
+    parser_version: str
     sources: tuple[SourceFile, ...]
     efd: EfdData | None
     documents: tuple[SourcedDocument, ...]
@@ -168,13 +171,16 @@ def _efd_links(efd: EfdData | None, company: str, issues: list[IngestionIssue]):
     return by_key, by_cancelled_number, parties, tuple(scoped)
 
 
-def _compatible_party(record: EfdRecord, parties: Mapping[str, list[EfdRecord]], note: NfseDocument, direction: str) -> bool:
+def _party_matches(record: EfdRecord, parties: Mapping[str, list[EfdRecord]], note: NfseDocument, direction: str) -> bool | None:
+    """Distingue participante divergente de identidade indisponível."""
     candidates = parties.get(record.values.get("COD_PART"), [])
     if len(candidates) != 1:
-        return False
-    candidate = candidates[0]
+        return None
+    values = candidates[0].values
     cnpj, cpf = _operation_party(note, direction)
-    return bool((cnpj and candidate.values.get("CNPJ") == cnpj) or (cpf and candidate.values.get("CPF") == cpf))
+    if not (cnpj or cpf) or not (values.get("CNPJ") or values.get("CPF")):
+        return None
+    return bool((cnpj and values.get("CNPJ") == cnpj) or (cpf and values.get("CPF") == cpf))
 
 
 def _payment(efd: EfdData | None, register: str, issues: list[IngestionIssue]) -> Decimal | None:
@@ -213,6 +219,11 @@ def ingest_fiscal_batch(
         header = efd.header
         if header.company_id != company or {_period(header.start_date), _period(header.end_date)} != {competence}:
             report("EFD_CONTEXT_MISMATCH", efd_source.sha256, "CNPJ ou período da EFD diverge do lote.")
+        outside_blocks = efd.movement_blocks_outside_scope
+        if outside_blocks:
+            report("EFD_MOVEMENT_OUTSIDE_SCOPE", efd_source.sha256,
+                   f"Blocos {', '.join(outside_blocks)} com dados preservados em Bronze. "
+                   "A cobertura de operações considera o Bloco A.", blocking=False)
     except EfdParseError as exc:
         efd = None
         report("EFD_INVALID", efd_source.sha256, str(exc))
@@ -250,6 +261,10 @@ def ingest_fiscal_batch(
 
     if not documents:
         report("NO_NFSE_DOCUMENTS", efd_source.sha256, "Lote sem NFS-e válidas.")
+    environments = {entry.document.environment for entry in documents.values()}
+    if len(environments) > 1:
+        report("MIXED_NFSE_ENVIRONMENTS", "lote",
+               f"O lote contém NFS-e de ambientes distintos ({', '.join(sorted(environments))}).")
     for key, event in events.items():
         if key not in documents:
             report("ORPHAN_EVENT", event.source_sha256, "Cancelamento sem documento correspondente no lote.")
@@ -267,34 +282,55 @@ def ingest_fiscal_batch(
         direction = "REVENUE" if roles[0] else "PURCHASE"
         indicator = "1" if roles[0] else "0"
         event = events.get(key)
+        cancellation_unresolved = False
         if event and (event.event.environment != note.environment or event.event.occurred_at < note.issued_at):
             report("EVENT_CONTEXT_MISMATCH", event.source_sha256, "Ambiente ou data do evento incompatível com a NFS-e.")
             event = None
+            cancellation_unresolved = True
         cancelled = event is not None
         candidates = by_key.get(key, [])
         method = "CHV_NFSE"
-        if not candidates and cancelled:
-            candidates = [r for r in by_cancelled_number.get(note.number, []) if r.values.get("IND_OPER") == indicator and _compatible_party(r, parties, note, direction)]
+        if not candidates:
+            incomplete_context = False
+            for candidate in by_cancelled_number.get(note.number, []):
+                if candidate.values.get("IND_OPER") != indicator:
+                    continue
+                party_match = _party_matches(candidate, parties, note, direction)
+                if party_match:
+                    candidates.append(candidate)
+                if party_match is None:
+                    incomplete_context = True
             method = "CANCELLED_DOCUMENT_CONTEXT"
+            if not candidates and not cancelled and incomplete_context:
+                report("CANCELLATION_CONTEXT_UNVERIFIED", entry.source_sha256,
+                       "A100 cancelado com mesmo número e direção, mas sem participante verificável.")
+                cancellation_unresolved = True
         matched = candidates[0] if len(candidates) == 1 else None
         if len(candidates) > 1:
             report("AMBIGUOUS_NFSE_LINK", entry.source_sha256, "Mais de um A100 pode representar a NFS-e.")
-        if matched and (matched.record_id in used_records or matched.values.get("IND_OPER") != indicator or not _compatible_party(matched, parties, note, direction)):
+        if matched and (matched.record_id in used_records or matched.values.get("IND_OPER") != indicator or not _party_matches(matched, parties, note, direction)):
             report("INCOMPATIBLE_NFSE_LINK", entry.source_sha256, "A100 já vinculado ou com direção ou participante incompatível.")
             matched = None
         if matched:
             used_records.add(matched.record_id)
             if (matched.values.get("COD_SIT") == "02") != cancelled:
-                report("CANCELLATION_DIVERGENCE", entry.source_sha256, "Situação do A100 diverge do evento da NFS-e.", blocking=False)
+                report("CANCELLATION_DIVERGENCE", entry.source_sha256,
+                       "A100 cancelado sem evento válido ou evento de cancelamento com A100 regular.")
+                cancellation_unresolved = True
             amount = matched.values.get("VL_DOC")
             if amount is not None and amount != note.service_value:
                 report("DOCUMENT_VALUE_DIVERGENCE", entry.source_sha256, "Valor do A100 diverge do serviço na NFS-e.", blocking=False)
         elif not candidates:
             report("NFSE_WITHOUT_EFD_LINK", entry.source_sha256, "NFS-e sem A100 correspondente.", blocking=False)
+        elif not cancelled and any(r.values.get("COD_SIT") == "02" for r in candidates):
+            cancellation_unresolved = True
 
-        if not cancelled and direction == "REVENUE":
+        status = "CANCELLED" if cancelled else "ACTIVE"
+        if cancellation_unresolved:
+            status = "UNRESOLVED"
+        if status == "ACTIVE" and direction == "REVENUE":
             revenue_iss.append(note.iss_value)
-        operations.append(Operation(key, note.number, direction, "CANCELLED" if cancelled else "ACTIVE", note.service_value, entry.source_sha256, matched.record_id if matched else None, method if matched else None, event.source_sha256 if event else None))
+        operations.append(Operation(key, note.number, direction, status, note.service_value, entry.source_sha256, matched.record_id if matched else None, method if matched else None, event.source_sha256 if event else None))
 
     active = [op for op in operations if op.status == "ACTIVE"]
     unresolved = [record for record in scoped_efd if record.record_id not in used_records]
@@ -314,6 +350,7 @@ def ingest_fiscal_batch(
     )
     identity = {
         "contract": INGESTION_CONTRACT_VERSION,
+        "parser_version": PARSER_VERSION,
         "company": company,
         "competence": competence,
         "efd": efd_source.sha256,
@@ -324,6 +361,9 @@ def ingest_fiscal_batch(
     }
     batch_id = sha256(json.dumps(identity, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     return IngestionResult(
-        batch_id, company, competence, schema_revision, schema_hash, identity["efd_layout_sha256"],
-        tuple(sources), efd, tuple(documents.values()), tuple(events.values()), tuple(operations), tuple(issues), coverage,
+        batch_id=batch_id, company_cnpj=company, competence=competence,
+        schema_revision=schema_revision, schema_sha256=schema_hash,
+        efd_layout_sha256=identity["efd_layout_sha256"], parser_version=PARSER_VERSION,
+        sources=tuple(sources), efd=efd, documents=tuple(documents.values()), events=tuple(events.values()),
+        operations=tuple(operations), issues=tuple(issues), coverage=coverage,
     )

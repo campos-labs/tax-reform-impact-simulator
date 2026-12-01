@@ -58,7 +58,8 @@ TABLE_SCHEMAS = {
     "nfse_source_sha256 STRING, efd_record_id STRING, link_method STRING, "
     "event_source_sha256 STRING",
     "bronze.ingestion_batches": CONTEXT + ", schema_revision STRING, schema_sha256 STRING, "
-    "efd_layout_sha256 STRING, result_sha256 STRING, status STRING, published_at TIMESTAMP",
+    "efd_layout_sha256 STRING, result_sha256 STRING, status STRING, published_at TIMESTAMP, "
+    "parser_version STRING",
 }
 DATA_TABLES = tuple(name for name in TABLE_SCHEMAS if name != "bronze.ingestion_batches")
 
@@ -241,7 +242,7 @@ def publish_ingestion(
     fingerprint = sha256(_json({
         "tables": {name: sorted(items, key=_json) for name, items in canonical_rows.items()},
         "schema_revision": result.schema_revision, "schema_sha256": result.schema_sha256,
-        "efd_layout_sha256": result.efd_layout_sha256,
+        "efd_layout_sha256": result.efd_layout_sha256, "parser_version": result.parser_version,
     }).encode("utf-8")).hexdigest()
     previous = store.completed_batch(result.batch_id)
     if previous is not None and previous["result_sha256"] != fingerprint:
@@ -257,7 +258,7 @@ def publish_ingestion(
         schema_revision=result.schema_revision, schema_sha256=result.schema_sha256,
         efd_layout_sha256=result.efd_layout_sha256,
         result_sha256=fingerprint, status=status,
-        published_at=datetime.now(timezone.utc).replace(tzinfo=None))])
+        published_at=datetime.now(timezone.utc).replace(tzinfo=None), parser_version=result.parser_version)])
     return PublicationReceipt(result.batch_id, status, False, fingerprint)
 
 
@@ -291,6 +292,8 @@ class SparkDeltaStore:
         frame = self.spark.createDataFrame(list(rows), schema=TABLE_SCHEMAS[table])
         writer = frame.write.format("delta")
         if self.spark.catalog.tableExists(table):
+            if table == "bronze.ingestion_batches" and "parser_version" not in self.spark.table(table).columns:
+                self.spark.sql("ALTER TABLE bronze.ingestion_batches ADD COLUMNS (parser_version STRING)")
             writer.mode("overwrite").option("replaceWhere", f"batch_id = '{batch_id}'").saveAsTable(table)
         else:
             writer.mode("errorifexists").partitionBy("batch_id").saveAsTable(table)

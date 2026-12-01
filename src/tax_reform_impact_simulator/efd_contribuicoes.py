@@ -62,6 +62,18 @@ class EfdData:
     def by_register(self, code: str) -> tuple[EfdRecord, ...]:
         return tuple(record for record in self.records if record.register == code)
 
+    @property
+    def movement_blocks_outside_scope(self) -> tuple[str, ...]:
+        """Identifica movimento ou dados complementares fora do recorte."""
+        blocks = set()
+        for record in self.records:
+            block, code = record.register[0], record.register[1:]
+            if block not in "CDFIP1" or code == "990":
+                continue
+            if code != "001" or record.raw_values[1:2] == ("0",):
+                blocks.add(block)
+        return tuple(sorted(blocks))
+
 
 @dataclass(frozen=True)
 class _Field:

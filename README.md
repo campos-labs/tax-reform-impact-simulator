@@ -31,6 +31,8 @@ O ZIP do XSD preserva os bytes publicados e tem SHA-256 fixado no pacote. No lei
 
 O catálogo EFD empacotado usa as linhas da obrigação e dos registros acima em `examples/data/sped_layout_fields.csv`, com seus níveis e posições. O cabeçalho do recorte registra o hash do catálogo original.
 
+A pré-validação bloqueia divergências de cancelamento e lotes que misturam NFS-e de produção e homologação. Movimentos de outros blocos da EFD ficam preservados em Bronze e são sinalizados no diagnóstico de cobertura do Bloco A.
+
 ## Exemplo de referência
 
 [Notebook da POC](examples/poc_fabric_tax_simulation.ipynb) com massa sintética e catálogos da [pesquisa original](https://github.com/campos-labs/project-hub/tree/6c301455fce7a182a044ea5f44bba88e8f6731c2/docs/rfcs/002-tax-reform-impact-simulator/research). XMLs, TXT e CSVs preservam os bytes da origem; o manifesto corrige o checksum de um XML com LF final.

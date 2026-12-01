@@ -16,7 +16,7 @@ Conectar o workspace de desenvolvimento a uma branch de trabalho deste repositó
 
 Sincronize o [Notebook](ingest_fiscal_batch.Notebook/notebook-content.py), o [Environment](fiscal_ingestion_runtime.Environment) e o [Lakehouse](fiscal_ingestion_lakehouse.Lakehouse) pela integração Git. Em outro workspace, confira o Lakehouse padrão do Notebook e associe o Lakehouse local **com schemas** antes de executar. A definição exportada do Notebook referencia o Lakehouse do workspace de origem.
 
-O Environment usa Runtime 2.0 e as wheels do simulador e de `lxml` em `Libraries/CustomLibraries`. A wheel `0.2.0.dev1` foi construída a partir do commit `e2dd638`, com SHA-256 `4ef4f423260eca947948990194170ced8c2813ab5a62b7d11f557da204d78964`. Publique as alterações do Environment após sincronizar as bibliotecas e confirme o término da publicação. Ao executar pela API, informe o Environment e o Lakehouse na configuração Spark da execução.
+O Environment usa Runtime 2.0 e as wheels do simulador e de `lxml` em `Libraries/CustomLibraries`. Ao atualizar a wheel do simulador, substitua a versão anterior no Environment e registre no PR a versão, o commit de origem e o SHA-256. Publique as alterações do Environment após sincronizar as bibliotecas e confirme o término da publicação. Ao executar pela API, informe o Environment e o Lakehouse na configuração Spark da execução.
 
 1. Enviar uma EFD-Contribuições TXT e os XMLs NFS-e/eventos para uma pasta de lote em `Files`.
 2. Informar `PASTA_LOTE` (relativa a `Files`), `CNPJ` e `COMPETENCIA` (`AAAA-MM`). Executar com `PUBLICAR=False` para revisar diagnósticos e cobertura.
@@ -26,14 +26,17 @@ Os originais ficam em `Files/fiscal_ingestion/originals/<prefixo SHA-256>/<SHA-2
 
 `bronze.ingestion_batches` registra `COMPLETED` **após** as demais gravações. Consumidores devem filtrar esse registro, como faz `SparkDeltaStore.published_rows()`: tabelas físicas podem conter partições ainda não publicadas. Não há transação conjunta entre tabelas. O fluxo exige um escritor serial; reexecução de lote incompleto substitui apenas sua partição, e lote concluído é imutável.
 
-No SQL Analytics Endpoint, conferir as operações disponíveis após a sincronização das tabelas.
+A versão da wheel integra a identidade do lote e fica em `bronze.ingestion_batches.parser_version`. Ao alterar o comportamento da ingestão, incremente a versão do pacote. Na primeira publicação com a coluna nova, o Spark a adiciona à tabela existente. Lotes anteriores preservam o ID, o fingerprint e a data de publicação e ficam com `parser_version` nulo.
+
+No SQL Analytics Endpoint, use o `batch_id` retornado pelo Notebook para conferir as operações desse lote após a sincronização das tabelas.
 
 ```sql
+DECLARE @batch_id varchar(64) = '<batch_id>';
+
 SELECT s.status, s.direction, COUNT(*) AS operations, SUM(s.service_value) AS amount
 FROM silver.service_operations AS s
 JOIN bronze.ingestion_batches AS b ON b.batch_id = s.batch_id
-WHERE b.status = 'COMPLETED'
-  AND b.company_cnpj = '99999999000191' AND b.competence = '2026-01'
+WHERE b.status = 'COMPLETED' AND b.batch_id = @batch_id
 GROUP BY s.status, s.direction;
 ```
 
