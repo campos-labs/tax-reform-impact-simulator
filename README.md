@@ -20,7 +20,7 @@ O [DESIGN.md](DESIGN.md) descreve os contratos da v1.0 e as integrações planej
 
 ## Ingestão fiscal
 
-Use o [Notebook de ingestão](fabric/ingest_fiscal_batch.ipynb) com os parâmetros e o Environment descritos no [guia do Fabric](fabric/README.md). O lote aceita uma EFD-Contribuições `COD_VER=006` e XMLs da NFS-e Nacional de uma empresa e competência.
+Use o [Notebook de ingestão](fabric/ingest_fiscal_batch.Notebook/notebook-content.py) com os parâmetros e o Environment descritos no [guia do Fabric](fabric/README.md). O lote aceita uma EFD-Contribuições `COD_VER=006` e XMLs da NFS-e Nacional de uma empresa e competência.
 
 | Fonte | Recorte |
 | --- | --- |

@@ -1,6 +1,6 @@
 # Microsoft Fabric
 
-As definições nativas serão geradas pela integração Git oficial, conforme o [DESIGN](../DESIGN.md). Criar os itens conforme forem implementados, preservando os arquivos e identificadores gerados pelo Fabric.
+As definições nativas desta pasta são geradas pela integração Git do Fabric, conforme o [DESIGN](../DESIGN.md). Preserve os arquivos e identificadores gerados ao atualizar os itens.
 
 ## Fluxo Git
 
@@ -12,13 +12,11 @@ Conectar o workspace de desenvolvimento a uma branch de trabalho deste repositó
 - **Data Pipeline:** conferir parâmetros, conexões e referências aos itens de destino.
 - **Semantic Model e Report:** conferir os vínculos entre relatório, modelo e SQL Analytics Endpoint. A integração desses tipos está em preview.
 
-A fundação Python cobre o build e a instalação local da wheel. A entrega da plataforma inclui configurar o workspace, o Notebook e o Environment, publicar a wheel no Fabric, validar a importação no Notebook e verificar a sincronização pela integração Git.
-
 ## Ingestão fiscal
 
-Importar [ingest_fiscal_batch.ipynb](ingest_fiscal_batch.ipynb), anexar um Lakehouse padrão **com schemas** e selecionar o Environment publicado com a wheel desta versão. O arquivo é fonte importável; a integração oficial ainda deverá gerar a definição nativa do item.
+Sincronize o [Notebook](ingest_fiscal_batch.Notebook/notebook-content.py), o [Environment](fiscal_ingestion_runtime.Environment) e o [Lakehouse](fiscal_ingestion_lakehouse.Lakehouse) pela integração Git. Em outro workspace, confira o Lakehouse padrão do Notebook e associe o Lakehouse local **com schemas** antes de executar. A definição exportada do Notebook referencia o Lakehouse do workspace de origem.
 
-Configurar o Environment com Runtime 2.0 e a versão de `lxml` do `uv.lock`. Aguardar a conclusão da publicação das bibliotecas e confirmar a wheel e o `lxml` na lista publicada. Ao executar pela API, informar o Environment e o Lakehouse na configuração Spark da execução.
+O Environment usa Runtime 2.0 e as wheels do simulador e de `lxml` em `Libraries/CustomLibraries`. A wheel `0.2.0.dev1` foi construída a partir do commit `e2dd638`, com SHA-256 `4ef4f423260eca947948990194170ced8c2813ab5a62b7d11f557da204d78964`. Publique as alterações do Environment após sincronizar as bibliotecas e confirme o término da publicação. Ao executar pela API, informe o Environment e o Lakehouse na configuração Spark da execução.
 
 1. Enviar uma EFD-Contribuições TXT e os XMLs NFS-e/eventos para uma pasta de lote em `Files`.
 2. Informar `PASTA_LOTE` (relativa a `Files`), `CNPJ` e `COMPETENCIA` (`AAAA-MM`). Executar com `PUBLICAR=False` para revisar diagnósticos e cobertura.
@@ -39,6 +37,6 @@ WHERE b.status = 'COMPLETED'
 GROUP BY s.status, s.direction;
 ```
 
-Os testes locais verificam contratos e recuperação entre gravações. A publicação da wheel, o mount do OneLake, as operações Delta e a sincronização devem ser validados no workspace de desenvolvimento. Referências: [arquivos e tabelas do Lakehouse](https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-notebook-load-data) e [gravação Delta com predicado](https://learn.microsoft.com/en-us/fabric/data-engineering/delta-optimization-and-v-order).
+Os testes locais verificam contratos e recuperação entre gravações. Use o workspace de desenvolvimento para validar alterações na wheel, no acesso ao OneLake, nas operações Delta e na sincronização. [Arquivos e tabelas do Lakehouse](https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-notebook-load-data) e [gravação Delta com predicado](https://learn.microsoft.com/en-us/fabric/data-engineering/delta-optimization-and-v-order).
 
 Referências: [conexão Git](https://learn.microsoft.com/en-us/fabric/cicd/git-integration/git-get-started), [tipos suportados](https://learn.microsoft.com/en-us/fabric/cicd/git-integration/intro-to-git-integration), [Environment](https://learn.microsoft.com/en-us/fabric/data-engineering/environment-git-and-deployment-pipeline) e [Lakehouse](https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-git-deployment-pipelines).
