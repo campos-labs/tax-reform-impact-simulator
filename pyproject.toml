@@ -1,6 +1,6 @@
 [project]
 name = "tax-reform-impact-simulator"
-version = "0.1.0"
+version = "0.2.0.dev1"
 description = "Pacote Python do Simulador de Impacto da Reforma Tributária"
 readme = "README.md"
 license = "MIT"
@@ -9,7 +9,10 @@ authors = [
     { name = "Rogerio Campos", email = "rogerio.campos07@gmail.com" }
 ]
 requires-python = ">=3.13,<3.14"
-dependencies = []
+dependencies = ["lxml>=6.2.1,<7"]
+
+[dependency-groups]
+dev = ["pytest>=8.3,<10"]
 
 [build-system]
 requires = ["uv_build>=0.13.1,<0.14.0"]
