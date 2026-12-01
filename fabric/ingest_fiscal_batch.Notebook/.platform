@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "ingest_fiscal_batch"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "826cf530-513e-a063-4138-ea984f8bb034"
+  }
+}

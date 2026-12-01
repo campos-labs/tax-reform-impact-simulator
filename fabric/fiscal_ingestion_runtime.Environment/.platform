@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Environment",
+    "displayName": "fiscal_ingestion_runtime"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "5ac1f5f0-f9ea-827b-459e-ae2429cb79d3"
+  }
+}
