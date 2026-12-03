@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Lakehouse",
+    "displayName": "fiscal_ingestion_lakehouse"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "61ff3817-0eb5-9fec-4a80-352c2d87374d"
+  }
+}

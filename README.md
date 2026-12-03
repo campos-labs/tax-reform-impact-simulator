@@ -4,19 +4,34 @@ Estimativas de impacto tributário, resultado operacional e caixa a partir de da
 
 ## Desenvolvimento
 
-O pacote `tax_reform_impact_simulator` é importável sem dependências de execução. O desenvolvimento e a validação local usam Python 3.13.16, fixado em `.python-version`. A wheel aceita a série 3.13, usada pelo Spark Runtime 2.0 do Microsoft Fabric.
+O desenvolvimento e os testes usam Python 3.13.18, fixado em `.python-version`. A wheel é compatível com a série 3.13 do Fabric Runtime 2.0 e usa `lxml` para validar XML offline.
 
 Na raiz do repositório, use o `uv` para sincronizar o ambiente, verificar a importação e gerar as distribuições.
 
 ```sh
 uv sync --locked
-uv run --locked python -c "import tax_reform_impact_simulator"
+uv run --locked pytest -q
 uv build
 ```
 
-O build gera em `dist/` a distribuição fonte e a wheel `tax_reform_impact_simulator-0.1.0-py3-none-any.whl`.
+O build gera a distribuição fonte e a wheel em `dist/`.
 
 O [DESIGN.md](DESIGN.md) descreve os contratos da v1.0 e as integrações planejadas com Lakehouse, Pipeline e Notebook no Microsoft Fabric e com Power BI em Direct Lake. A estratégia para as definições nativas está no [guia do Fabric](fabric/README.md).
+
+## Ingestão fiscal
+
+Use o [Notebook de ingestão](fabric/ingest_fiscal_batch.Notebook/notebook-content.py) com os parâmetros e o Environment descritos no [guia do Fabric](fabric/README.md). O lote aceita uma EFD-Contribuições `COD_VER=006` e XMLs da NFS-e Nacional de uma empresa e competência.
+
+| Fonte | Recorte |
+| --- | --- |
+| EFD-Contribuições | `0000`, `0110`, `0140`, `0150`, `A010`, `A100`, `A170`, `M200` e `M600`. Os demais registros permanecem nas linhas de origem. |
+| NFS-e Nacional | `NFSe` e evento de cancelamento `101101`, leiaute 1.01, pacote de produção de 09/02/2026. A revisão histórica valida CNPJ numérico no XML; o TXT aceita CNPJ alfanumérico. |
+
+O ZIP do XSD preserva os bytes publicados e tem SHA-256 fixado no pacote. No leiaute histórico, o libxml2 rejeita as âncoras da expressão de série da DPS. Para essa única ocorrência o parser confere o valor pela expressão delimitada e registra `SERIE_DPS_XSD_20260209`. Os demais erros de XSD bloqueiam o lote. A validação é estrutural. [Pacote oficial](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual)
+
+O catálogo EFD empacotado usa as linhas da obrigação e dos registros acima em `examples/data/sped_layout_fields.csv`, com seus níveis e posições. O cabeçalho do recorte registra o hash do catálogo original.
+
+A pré-validação bloqueia divergências de cancelamento e lotes que misturam NFS-e de produção e homologação. Movimentos de outros blocos da EFD ficam preservados em Bronze e são sinalizados no diagnóstico de cobertura do Bloco A.
 
 ## Exemplo de referência
 

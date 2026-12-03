@@ -63,7 +63,8 @@ Preservar os contratos úteis da POC: `simulation_runs`, `simulation_detail`, `s
 ### Entidades principais
 * **Company / SourceFile:** identidade da empresa; arquivo, obrigação/tipo, versão, competência, hash e origem.
 * **TaxRuleSet / Scenario:** regras e referências com vigência, versão e hash; hipóteses, unidade, ano projetado, política de base e autoria.
-* **SimulationRun:** insumos, versões de código/parser/regras, premissas aplicadas, status, horários e validações.
+* **IngestionBatch:** lote de uma empresa e competência, identificado por `ingestion_batch_id`. A identidade combina hashes das fontes, contexto, versão do parser e referências de leiaute aplicadas.
+* **SimulationRun:** identifica o lote consumido, as versões de código e regras, as premissas aplicadas, o status, os horários e as validações. Várias simulações podem consumir o mesmo lote concluído.
 * **Operation / SourceTrace:** identidade documental, situação, vínculos entre fontes, campo/bloco de origem e regra aplicada.
 * **Resultado:** valores conhecidos, estimados e não determinados, separados por tratamento e cobertura.
 
@@ -119,10 +120,10 @@ Preservar os contratos úteis da POC: `simulation_runs`, `simulation_detail`, `s
 
 ### Parâmetros e histórico
 * **Configuração:** identificar lote, empresa, competência, regras e premissas. Manter valores digitados/importados separados dos fatos originais, com autoria e justificativa. Erros de entrada são apresentados ao analista, sem exigir edição do Notebook.
-* **Reutilização:** a assinatura lógica inclui hashes dos insumos, regras, configuração e versão do código. Reutilizar execução concluída somente quando coincidirem. Recomposição forçada gera novo `run_id`, sem sobrescrever histórico.
+* **Reutilização:** repetir a ingestão com as mesmas fontes e configurações reutiliza o lote concluído. Uma retificação ou evento novo altera a identidade do lote e preserva o anterior. A identidade da simulação inclui o lote mais as regras, premissas e versão do cálculo. Recomposição forçada gera novo `run_id`, sem sobrescrever histórico.
 
 ### Publicação e falhas
-* **Processamento:** operação inicial serial e controlada, sem escritores concorrentes independentes. Isolar gravações por execução e publicar a conclusão após os controles, sem presumir transação entre todas as tabelas Delta. Falhas não liberam resultados parciais nem apagam a última execução válida.
+* **Processamento:** operação inicial serial e controlada, sem escritores concorrentes independentes. A ingestão isola gravações por lote e registra a conclusão depois das tabelas Delta. Consumidores usam apenas lotes concluídos. A simulação aplica o mesmo princípio às suas execuções e preserva o último resultado válido.
 * **Disponibilidade:** o Pipeline publica os resultados e atualiza o enquadramento do modelo semântico. Distinguir processamento concluído de disponibilidade no BI; falha de atualização do relatório não exige recalcular impostos.
 
 ### Consulta no Power BI
