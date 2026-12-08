@@ -1,4 +1,5 @@
 from copy import deepcopy
+from dataclasses import replace
 from decimal import Decimal
 import json
 from pathlib import Path
@@ -17,6 +18,7 @@ DATA = Path(__file__).resolve().parents[1] / "examples" / "data"
 COMPANY = "99999999000191"
 SUPPORT = "35503082299999999000191000000000100226011234567894"
 SIMPLES = "35503082244444444000191000000000200226011234567892"
+CONSULTING = "35503082233333333000191000000000200126011234567899"
 BASE_BATCH = "01de49908f6eaa92ce2683c0cde6a9d981493a74729c9b3f618961ff9c5baecc"
 D = Decimal
 ORACLE = json.loads((Path(__file__).parent / "fixtures/rtc_oracle.json").read_text(encoding="utf-8"), parse_float=D)
@@ -102,6 +104,107 @@ def test_eligible_simples_splits_value_and_preserves_unknown_credit(published, c
     assert support[D("0")]["credit_potential"] == D("1800")
     assert support[D("0")]["credit_appropriable"] is None
     assert support[D("1")]["withholding_mode"] == "SIMPLES"
+
+
+def test_fractional_net_price_credit_reconciles_with_published_base(published, config):
+    config["scenarios"][1]["operations"][SIMPLES]["net_price"] = "101.0149"
+    result = simulate(load_batch(published, BASE_BATCH), config)
+    row = next(row for row in result.detail if row["nfse_key"] == SIMPLES and row["component"] == "cbs"
+               and row["scenario_year"] == 2029 and row["simple_share"] == D(".5"))
+    assert (row["base"], row["regular_base"], row["simple_base"]) == (D("101.01"), D("50.50"), D("50.51"))
+    assert row["regular_credit_potential"] == D("4.54")
+
+
+@pytest.mark.parametrize(("second_iss", "expected"), [(D(".05"), D(".08")), (None, None)])
+def test_summary_iss_reconciles_with_rounded_revenue_detail(published, config, second_iss, expected):
+    batch = load_batch(published, BASE_BATCH)
+    batch = replace(batch, legacy_iss=D(".10"), operations=tuple(
+        replace(op, iss=D(".05") if op.nfse_key == SUPPORT else second_iss)
+        if op.direction == "REVENUE" and op.status == "ACTIVE" else op for op in batch.operations
+    ))
+    result = simulate(batch, config)
+    summary = next(row for row in result.summary if row["scenario_year"] == 2029)
+    assert summary["legacy_iss_projected"] == expected
+    assert ("LEGACY_BASELINE_INCOMPLETE" in json.loads(summary["coverage_reasons_json"])) == (expected is None)
+
+
+def _with_appropriation(published, config):
+    batch = load_batch(published, BASE_BATCH)
+    scenario = config["scenarios"][0]
+    scenario.update(test_relief=False, operations={CONSULTING: {
+        "appropriation": {"cbs": "100.00", "ibs_state": "10.00", "ibs_municipal": "0.00"},
+        "appropriation_source": "Comprovação sintética de crédito na competência.",
+    }})
+    return batch, scenario
+
+
+def test_appropriation_yields_determined_balance_with_simples_excluded(published, config):
+    batch, _ = _with_appropriation(published, config)
+    simples = next(op for op in batch.operations if op.nfse_key == SIMPLES)
+    assert simples.rtc_base is None and simples.cindop is None
+    result = simulate(batch, config)
+    rows = [row for row in result.detail if row["nfse_key"] == SIMPLES and row["scenario_year"] == 2026]
+    for row in rows:
+        if row["component"] in {"cbs", "ibs_state", "ibs_municipal"}:
+            assert row["withholding_mode"] == "EXCLUDED_2026"
+            assert row["base"] is None and row["nominal_rate"] is None and row["credit_potential"] == D(0)
+        else:
+            assert row["observed_value"] is None and row["reason"] is None
+    summary = next(row for row in result.summary if row["scenario_year"] == 2026)
+    assert summary["coverage_status"] == "DETERMINED"
+    assert summary["rtc_credit_appropriable_known"] == D("110.00")
+    assert summary["rtc_net"] == D("1207.74")
+
+
+@pytest.mark.parametrize("failure,expected", [
+    ("source", "exige evidência"), ("period", "fora da competência"),
+    ("amount", "superior ao valor documental"), ("no_document_value", "sem valor documental"),
+    ("no_base", "sem cálculo de compra"), ("excluded", "sem cálculo de compra"),
+])
+def test_reject_unusable_appropriation(published, config, failure, expected):
+    batch, scenario = _with_appropriation(published, config)
+    operation = scenario["operations"][CONSULTING]
+    if failure == "source":
+        del operation["appropriation_source"]
+    elif failure == "period":
+        scenario.update(date="2026-02-12", price_policy="NET_PRICE")
+        operation["net_price"] = "34300"
+    elif failure == "amount":
+        operation["appropriation"]["cbs"] = "999.99"
+    elif failure == "excluded":
+        scenario["operations"][SIMPLES] = scenario["operations"].pop(CONSULTING)
+    elif failure == "no_document_value":
+        batch = replace(batch, operations=tuple(replace(op, observed_rtc=(None, *op.observed_rtc[1:]))
+                                                if op.nfse_key == CONSULTING else op for op in batch.operations))
+    else:
+        batch = replace(batch, operations=tuple(replace(op, rtc_base=None)
+                                                if op.nfse_key == CONSULTING else op for op in batch.operations))
+    with pytest.raises(ValueError, match=expected):
+        simulate(batch, config)
+
+
+@pytest.mark.parametrize("field", ["simple_credit", "appropriation"])
+@pytest.mark.parametrize("value", [[], {"ibs": "10"}, {"cbs": "NaN"}, {"cbs": "-1"}, {"cbs": "0.001"}])
+def test_reject_invalid_component_maps(published, config, field, value):
+    batch, scenario = _with_appropriation(published, config)
+    scenario["operations"][CONSULTING][field] = value
+    with pytest.raises(ValueError, match=field):
+        simulate(batch, config)
+
+
+@pytest.mark.parametrize("condition", ["missing_price", "regular_treatment", "amount_above_base"])
+def test_reject_unusable_simples_credit(published, config, condition):
+    scenario = config["scenarios"][1]
+    operation = scenario["operations"][SIMPLES]
+    operation.update(simple_credit={"cbs": "150"}, simple_credit_source="Hipótese sintética.")
+    if condition == "missing_price":
+        del operation["net_price"]
+    elif condition == "regular_treatment":
+        scenario["suppliers"]["44444444000191"]["components"]["cbs"] = "REGULAR"
+    else:
+        operation["simple_credit"]["cbs"] = "20000.01"
+    with pytest.raises(ValueError, match="sem cálculo de compra|fora desse recolhimento|superior à base publicada"):
+        simulate(load_batch(published, BASE_BATCH), config)
 
 
 def test_gross_policy_uses_scenario_iss_for_basis_and_projection(published, config):

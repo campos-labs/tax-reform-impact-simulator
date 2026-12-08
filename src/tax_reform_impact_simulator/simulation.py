@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, localcontext
+from decimal import Decimal, InvalidOperation, localcontext
 from hashlib import sha256
 from importlib.metadata import version
 from importlib.resources import files
@@ -17,6 +17,8 @@ MOTOR_VERSION = version("tax-reform-impact-simulator")
 CONTRACT_VERSION = 1
 LEGACY = ("pis", "cofins", "iss")
 SUPPORTED_OPERATIONS = {"100501", "100301"}
+MAX_OPERATION_VALUE = Decimal("9999999999999999999999.99")
+SIMPLES_OUTSIDE_TEST = "SIMPLES_OUTSIDE_TEST"
 
 
 def canonical_json(data) -> str:
@@ -47,6 +49,19 @@ def _number(value, *, maximum: Decimal):
     if result is None or result < ZERO or result > maximum:
         raise ValueError(f"Valor fora da faixa de 0 a {maximum}.")
     return result
+
+
+def _component_amounts(values, field):
+    supplied = values[field]
+    if not isinstance(supplied, Mapping) or supplied.keys() - set(COMPONENTS):
+        raise ValueError(f"{field} deve ser um mapeamento com componentes CBS, IBS estadual e IBS municipal.")
+    try:
+        amounts = {component: _number(value, maximum=MAX_OPERATION_VALUE) for component, value in supplied.items()}
+    except (InvalidOperation, TypeError, ValueError) as error:
+        raise ValueError(f"Valor inválido em {field}.") from error
+    if any(amount != money(amount) for amount in amounts.values()):
+        raise ValueError(f"{field} deve informar valores em centavos.")
+    return amounts
 
 
 def _assumptions(config):
@@ -86,10 +101,13 @@ def _assumptions(config):
                 raise ValueError("A complementação de classificação ou município exige origem.")
             for field in ("net_price", "discount", "iss", "pis", "cofins"):
                 if field in values:
-                    operations[key][field] = _number(values[field], maximum=Decimal("9999999999999999999999.99"))
-            if values.get("simple_credit") and not values.get("simple_credit_source"):
+                    operations[key][field] = _number(values[field], maximum=MAX_OPERATION_VALUE)
+            for field in ("simple_credit", "appropriation"):
+                if field in values:
+                    operations[key][field] = _component_amounts(values, field)
+            if operations[key].get("simple_credit") and not values.get("simple_credit_source"):
                 raise ValueError("Indique a origem para a hipótese de crédito do Simples.")
-            if values.get("appropriation") and (day.year != 2026 or not values.get("appropriation_source")):
+            if operations[key].get("appropriation") and (day.year != 2026 or not values.get("appropriation_source")):
                 raise ValueError("A apropriação observada exige evidência e competência de 2026.")
         treatments = item.get("suppliers", {})
         for treatment in treatments.values():
@@ -137,43 +155,43 @@ def _basis(op, scenario, supplement):
     )
 
 
-def _credit(op, scenario, component, index, base, rule, share, assumptions):
-    treatment = scenario["suppliers"].get(op.supplier_id) if "suppliers" in scenario else None
+def _credit(op, scenario, component, index, base, rule, share, assumptions, treatment):
     if op.simple_option == "1":
         mode, fraction_regular = "REGULAR", Decimal(1)
-    elif op.simple_option == "3" and scenario["date"].year == 2026:
-        return "EXCLUDED_2026", ZERO, None, None, "SIMPLES_OUTSIDE_TEST"
     elif op.simple_option == "3" and treatment:
         mode = treatment["components"][component]
         fraction_regular = Decimal(1) if mode == "REGULAR" else ZERO
         if mode == "SIMPLES" and treatment["eligible"]:
             fraction_regular = 1 - share
     else:
-        return "UNKNOWN", None, None, None, "SUPPLIER_TREATMENT_UNKNOWN"
+        return "UNKNOWN", None, None, None, None, "SUPPLIER_TREATMENT_UNKNOWN"
     if mode == "UNKNOWN":
-        return mode, None, None, None, "SUPPLIER_TREATMENT_UNKNOWN"
+        return mode, None, None, None, None, "SUPPLIER_TREATMENT_UNKNOWN"
+    regular_base = money(base * fraction_regular)
+    effective_mode = "REGULAR" if fraction_regular == 1 else "MIXED" if fraction_regular else mode
     potential_regular = ZERO
     if fraction_regular:
         if scenario.get("regular_credit_assumed") is not True:
-            return mode, fraction_regular, None, None, "REGULAR_CREDIT_ASSUMPTION_MISSING"
-        potential_regular = fiscal_amount(base * fraction_regular, scenario["rates"][component], rule.reductions[index])[2]
+            return effective_mode, fraction_regular, regular_base, None, None, "REGULAR_CREDIT_ASSUMPTION_MISSING"
+        potential_regular = fiscal_amount(regular_base, scenario["rates"][component], rule.reductions[index])[2]
     # O restante do grupo elegível depende de evidência específica do Simples.
     simple_credit = assumptions.get("simple_credit", {}).get(component)
     if fraction_regular < 1 and simple_credit is None:
-        return "MIXED" if fraction_regular else mode, fraction_regular, potential_regular, None, "SIMPLES_CREDIT_UNKNOWN"
+        return effective_mode, fraction_regular, regular_base, potential_regular, None, "SIMPLES_CREDIT_UNKNOWN"
     potential = potential_regular
     if fraction_regular < 1:
-        potential += money(_number(simple_credit, maximum=base) * (1 - fraction_regular))
-    effective_mode = "REGULAR" if fraction_regular == 1 else "MIXED" if fraction_regular else mode
-    return effective_mode, fraction_regular, potential_regular, potential, "APPROPRIATION_UNPROVEN"
+        potential += money(simple_credit * (1 - fraction_regular))
+    return effective_mode, fraction_regular, regular_base, potential_regular, potential, "APPROPRIATION_UNPROVEN"
 
 
 def _operation_details(op: FiscalOperation, scenario: dict, share: Decimal, rules, context: dict, competence: str):
     supplement = scenario["operations"].get(op.nfse_key, {})
+    treatment = scenario.get("suppliers", {}).get(op.supplier_id)
     if any(getattr(op, field) and supplement.get(field, getattr(op, field)) != getattr(op, field)
            for field in ("cindop", "locality")):
         raise ValueError("O complemento diverge de uma classificação ou localidade declarada.")
     cancelled = op.status == "CANCELLED"
+    excluded = op.direction == "PURCHASE" and op.simple_option == "3" and scenario["date"].year == 2026
     rule, reason = resolve_rule(
         rules, on=scenario["date"], service_code=op.service_code, nbs=op.nbs,
         cindop=supplement.get("cindop", op.cindop), cst=op.cst, cclasstrib=op.cclasstrib,
@@ -182,9 +200,24 @@ def _operation_details(op: FiscalOperation, scenario: dict, share: Decimal, rule
         rule.cindop not in SUPPORTED_OPERATIONS or supplement.get("locality", op.locality) != "3550308"
     ):
         rule, reason = None, "LOCALITY_OR_OPERATION_UNSUPPORTED"
-    base = None if cancelled or not rule else _basis(op, scenario, supplement)
-    if base is None and not cancelled:
+    base = None if cancelled or excluded or not rule else _basis(op, scenario, supplement)
+    if base is None and not (cancelled or excluded):
         reason = reason or "BASE_INSUFFICIENT"
+    simple_credit = supplement.get("simple_credit", {})
+    appropriation = supplement.get("appropriation", {})
+    if (simple_credit or appropriation) and (base is None or op.direction != "PURCHASE"):
+        raise ValueError("Crédito informado para operação sem cálculo de compra aplicável.")
+    if simple_credit and (op.simple_option != "3" or not treatment or
+                          any(treatment["components"][component] != "SIMPLES" for component in simple_credit)):
+        raise ValueError("Crédito do Simples informado para componente fora desse recolhimento.")
+    if simple_credit and any(value > money(base) for value in simple_credit.values()):
+        raise ValueError("Crédito do Simples superior à base publicada.")
+    for component, proof in appropriation.items():
+        observed = op.observed_rtc[COMPONENTS.index(component)]
+        if op.simple_option != "1" or scenario["date"].isoformat()[:7] != competence or observed is None:
+            raise ValueError("Apropriação fora da competência, do regime regular ou sem valor documental.")
+        if proof > observed:
+            raise ValueError("Apropriação superior ao valor documental.")
     common = context | {
         "nfse_key": op.nfse_key, "direction": op.direction, "operation_status": op.status,
         "service_value": op.service_value, "base": None, "nominal_rate": None, "effective_rate": None,
@@ -199,30 +232,32 @@ def _operation_details(op: FiscalOperation, scenario: dict, share: Decimal, rule
                         "value_origin": "SIMULATION_ASSUMPTION" if scenario["date"].year != 2026 else "TEST_YEAR"}
         if cancelled:
             row["reason"] = "CANCELLED"
+        elif excluded:
+            row.update(nominal_rate=None, withholding_mode="EXCLUDED_2026", regular_fraction=ZERO,
+                       credit_potential=ZERO, credit_appropriable=ZERO, reason=SIMPLES_OUTSIDE_TEST)
         elif base is not None:
             rounded_base, rate, value = fiscal_amount(base, scenario["rates"][component], rule.reductions[i])
             row.update(base=rounded_base, effective_rate=rate)
             if op.direction == "REVENUE":
                 row.update(debit=value, withholding_mode="REGULAR")
             else:
-                mode, fraction, regular, potential, coverage = _credit(op, scenario, component, i, base, rule, share, supplement)
+                mode, fraction, regular_base, regular, potential, coverage = _credit(
+                    op, scenario, component, i, rounded_base, rule, share, supplement, treatment,
+                )
                 row.update(withholding_mode=mode, regular_fraction=fraction, regular_credit_potential=regular,
                            credit_potential=potential, reason=coverage)
-                if fraction is not None and mode in {"REGULAR", "SIMPLES", "MIXED"}:
-                    regular_base = money(rounded_base * fraction)
+                if regular_base is not None:
                     row.update(regular_base=regular_base, simple_base=rounded_base - regular_base)
-                proof = supplement.get("appropriation", {}).get(component)
-                if proof is not None:
-                    if mode != "REGULAR" or scenario["date"].isoformat()[:7] != competence or op.observed_rtc[i] is None:
-                        raise ValueError("Apropriação fora da competência ou sem valor documental.")
-                    row.update(credit_appropriable=money(_number(proof, maximum=op.observed_rtc[i])), reason=None)
+                if component in appropriation:
+                    row.update(credit_appropriable=appropriation[component], reason=None)
         values.append(row)
 
     year = scenario["date"].year
     for component, original in zip(LEGACY, (op.pis, op.cofins, op.iss), strict=True):
         factor = scenario["legacy_iss_factor"] if component == "iss" else Decimal(year == 2026)
-        supplied = scenario["price_policy"] == "GROSS_LESS_LEGACY" and bool(factor)
-        if supplied and component == "iss" and year == 2029:
+        gross = scenario["price_policy"] == "GROSS_LESS_LEGACY"
+        supplied = gross and (bool(factor) or (component == "iss" and year == 2029))
+        if gross and component == "iss" and year == 2029:
             # A composição do preço e a projeção usam o mesmo ISS explícito.
             projected = None if component not in supplement else money(supplement[component])
         else:
@@ -231,7 +266,9 @@ def _operation_details(op: FiscalOperation, scenario: dict, share: Decimal, rule
         values.append(common | {
             "component": component, "observed_value": original,
             "legacy_document_projected": None if cancelled else projected,
-            "reason": "CANCELLED" if cancelled else ("LEGACY_VALUE_MISSING" if projected is None else None),
+            "reason": "CANCELLED" if cancelled else (
+                "LEGACY_VALUE_MISSING" if projected is None and op.direction == "REVENUE" else None
+            ),
             "value_origin": "DOCUMENT" if year == 2026 and not (supplied and component in supplement)
             else "SIMULATION_ASSUMPTION",
         })
@@ -257,25 +294,19 @@ def _known(rows, field):
 def _summary(batch, scenario, context, rows):
     active = [row for row in rows if row["operation_status"] == "ACTIVE"]
     issues = set(batch.issues) - {"SERIE_DPS_XSD_20260209"}
-    coverage_warnings = issues | {
-        row["reason"] for row in active if row["reason"]
-    }
+    parts = [row for row in active if row["component"] in COMPONENTS]
+    coverage_warnings = issues | {row["reason"] for row in parts if row["reason"] not in (None, SIMPLES_OUTSIDE_TEST)}
     if not active:
         coverage_warnings.add("NO_ACTIVE_OPERATIONS")
     legacy_2026 = (batch.legacy_pis, batch.legacy_cofins) if scenario["date"].year == 2026 else (ZERO, ZERO)
-    iss_factor = scenario["legacy_iss_factor"]
-    if scenario["price_policy"] == "GROSS_LESS_LEGACY" and iss_factor:
-        projected = [row["legacy_document_projected"] for row in active
-                     if row["component"] == "iss" and row["direction"] == "REVENUE"]
-        iss = sum(projected, ZERO) if projected and None not in projected else None
-    else:
-        iss = ZERO if not iss_factor else None if batch.legacy_iss is None else money(batch.legacy_iss * iss_factor)
+    projected = [row["legacy_document_projected"] for row in active
+                 if row["component"] == "iss" and row["direction"] == "REVENUE"]
+    iss = None if None in projected else sum(projected, ZERO)
     if None in (*legacy_2026, iss):
         coverage_warnings.add("LEGACY_BASELINE_INCOMPLETE")
     if scenario["date"].year == 2026 and scenario.get("test_relief") is None:
         coverage_warnings.add("TEST_RELIEF_UNCONFIRMED")
     unsafe_totals = bool(coverage_warnings)
-    parts = [row for row in active if row["component"] in COMPONENTS]
     potential = [
         row["credit_potential"] if row["credit_potential"] is not None else row["regular_credit_potential"]
         for row in parts if row["direction"] == "PURCHASE"
@@ -307,6 +338,9 @@ def simulate(batch: FiscalBatch, config: Mapping) -> Simulation:
     if any(op.direction == "REVENUE" and op.status == "ACTIVE" and op.simple_option != "1" for op in batch.operations):
         raise ValueError("O recorte exige empresa analisada no regime regular.")
     scenarios, shares = _assumptions(config)
+    known_notes = {op.nfse_key for op in batch.operations}
+    if any(scenario["operations"].keys() - known_notes for scenario in scenarios):
+        raise ValueError("Premissa de operação para NFS-e fora do lote.")
     if any(scenario["price_policy"] == "DOCUMENT_2026" and scenario["date"].isoformat()[:7] != batch.competence
            for scenario in scenarios):
         raise ValueError("A base documental de 2026 deve pertencer à competência simulada.")
