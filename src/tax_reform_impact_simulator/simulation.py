@@ -76,7 +76,8 @@ def _assumptions(config):
         iss_factor = _number(item["legacy_iss_factor"], maximum=Decimal(1))
         if (day.year == 2026 and iss_factor != 1) or (day.year == 2033 and iss_factor != 0):
             raise ValueError("Fator de ISS incompatível com o período.")
-        if item.get("test_relief") not in {True, False, None} or (day.year != 2026 and item.get("test_relief") is not None):
+        relief = item.get("test_relief")
+        if relief is not None and (not isinstance(relief, bool) or day.year != 2026):
             raise ValueError("A hipótese de dispensa é exclusiva do ano-teste.")
         operations = {}
         for key, values in item.get("operations", {}).items():
@@ -220,12 +221,19 @@ def _operation_details(op: FiscalOperation, scenario: dict, share: Decimal, rule
     year = scenario["date"].year
     for component, original in zip(LEGACY, (op.pis, op.cofins, op.iss), strict=True):
         factor = scenario["legacy_iss_factor"] if component == "iss" else Decimal(year == 2026)
-        projected = None if factor and original is None else money(original * factor) if factor else ZERO
+        supplied = scenario["price_policy"] == "GROSS_LESS_LEGACY" and bool(factor)
+        if supplied and component == "iss" and year == 2029:
+            # A composição do preço e a projeção usam o mesmo ISS explícito.
+            projected = None if component not in supplement else money(supplement[component])
+        else:
+            value = supplement.get(component, original) if supplied else original
+            projected = None if factor and value is None else money(value * factor) if factor else ZERO
         values.append(common | {
             "component": component, "observed_value": original,
             "legacy_document_projected": None if cancelled else projected,
             "reason": "CANCELLED" if cancelled else ("LEGACY_VALUE_MISSING" if projected is None else None),
-            "value_origin": "DOCUMENT" if year == 2026 else "SIMULATION_ASSUMPTION",
+            "value_origin": "DOCUMENT" if year == 2026 and not (supplied and component in supplement)
+            else "SIMULATION_ASSUMPTION",
         })
     trace = context | {
         "nfse_key": op.nfse_key, "source_sha256": op.source_sha256, "efd_record_id": op.efd_record_id,
@@ -256,7 +264,12 @@ def _summary(batch, scenario, context, rows):
         coverage_warnings.add("NO_ACTIVE_OPERATIONS")
     legacy_2026 = (batch.legacy_pis, batch.legacy_cofins) if scenario["date"].year == 2026 else (ZERO, ZERO)
     iss_factor = scenario["legacy_iss_factor"]
-    iss = ZERO if not iss_factor else None if batch.legacy_iss is None else money(batch.legacy_iss * iss_factor)
+    if scenario["price_policy"] == "GROSS_LESS_LEGACY" and iss_factor:
+        projected = [row["legacy_document_projected"] for row in active
+                     if row["component"] == "iss" and row["direction"] == "REVENUE"]
+        iss = sum(projected, ZERO) if projected and None not in projected else None
+    else:
+        iss = ZERO if not iss_factor else None if batch.legacy_iss is None else money(batch.legacy_iss * iss_factor)
     if None in (*legacy_2026, iss):
         coverage_warnings.add("LEGACY_BASELINE_INCOMPLETE")
     if scenario["date"].year == 2026 and scenario.get("test_relief") is None:

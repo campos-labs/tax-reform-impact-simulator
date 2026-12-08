@@ -104,6 +104,28 @@ def test_eligible_simples_splits_value_and_preserves_unknown_credit(published, c
     assert support[D("1")]["withholding_mode"] == "SIMPLES"
 
 
+def test_gross_policy_uses_scenario_iss_for_basis_and_projection(published, config):
+    scenario = config["scenarios"][1]
+    scenario["price_policy"] = "GROSS_LESS_LEGACY"
+    for key, values in scenario["operations"].items():
+        if key.startswith("35503082299999999000191"):
+            values.update(iss="1000", discount="0")
+    result = simulate(load_batch(published, BASE_BATCH), config)
+    support = {row["component"]: row for row in result.detail if row["nfse_key"] == SUPPORT
+               and row["scenario_year"] == 2029 and row["simple_share"] == D("0")}
+    assert support["cbs"]["base"] == D("49000")
+    assert support["iss"]["legacy_document_projected"] == D("1000")
+    assert support["iss"]["observed_value"] == D("1450")
+    summary = next(row for row in result.summary if row["scenario_year"] == 2029)
+    assert summary["legacy_iss_projected"] == D("2000")
+
+
+def test_reject_numeric_test_relief(published, config):
+    config["scenarios"][0]["test_relief"] = 1
+    with pytest.raises(ValueError, match="dispensa"):
+        simulate(load_batch(published, BASE_BATCH), config)
+
+
 def test_simples_calculator_document_value_is_not_appropriation(published, config):
     reference = ORACLE["simples"][0]["response"]
     quote = reference["tribCalc"]

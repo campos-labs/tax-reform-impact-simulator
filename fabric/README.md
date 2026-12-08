@@ -46,8 +46,8 @@ Os testes locais verificam contratos e recuperação entre gravações. Use o wo
 
 Abra o Notebook `run_tax_simulation` com o mesmo Lakehouse e Environment. Informe `BATCH_ID` de uma ingestão concluída e o conteúdo JSON em `PREMISSAS_JSON`. O [exemplo sintético](../examples/data/scenarios_v1.json) declara a data fiscal, as alíquotas em pontos percentuais, as hipóteses de fornecedor e as frações monetárias do Simples entre 0 e 1. Use `PUBLICAR=False` para conferir a saída antes de materializar em Gold.
 
-- `DOCUMENT_2026` usa a base documental na competência do lote. A condição de dispensa do ano-teste fica em `test_relief`.
-- `NET_PRICE` usa o preço líquido informado para cada operação. `GROSS_LESS_LEGACY` preserva o bruto e deduz desconto incondicional e tributos legados vigentes com evidência. Em períodos futuros, o ISS para composição da base exige valor explícito em `operations`.
+- `DOCUMENT_2026` usa a base documental na competência do lote. A condição de dispensa do ano-teste fica em `test_relief`. `rtc_net`, quando disponível, representa débitos menos créditos comprovados antes da dispensa.
+- `NET_PRICE` usa o preço líquido informado para cada operação. `GROSS_LESS_LEGACY` preserva o bruto e deduz desconto incondicional e tributos legados vigentes com evidência. Em 2029, o ISS explícito em `operations` compõe a base e a projeção de ISS.
 - `regular_credit_assumed` permite estimar potencial regular sob hipótese. `simple_credit` recebe hipótese por componente com fonte. O crédito documentado e a evidência de apropriação têm campos distintos. IBS agregado do Simples permanece sem repartição quando faltam valores por componente.
 
 A [referência de testes](../tests/fixtures/rtc_oracle.json) registra requisições e recortes das respostas executadas no perfil offline das duas calculadoras. Fixe o commit indicado, gere a base SQLite com as migrações Flyway do Regime Regular e use a mesma base no Simples. Os gabaritos são consumidos localmente por pytest. [Regime Regular](https://github.com/ReceitaFederal/calculadora-rtc-regime-regular) e [Simples Nacional](https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional).
