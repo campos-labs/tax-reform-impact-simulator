@@ -189,6 +189,260 @@
         "baseSN": null,
         "erros": []
       }
+    },
+    {
+      "endpoint": "/calculadora/observabilidade/regime-geral",
+      "request": {
+        "id": "fiscal-software-2026",
+        "versao": "1.0.0",
+        "dhFatoGerador": "2026-01-12T10:00:00-03:00",
+        "municipio": 3550308,
+        "uf": "SP",
+        "itens": [
+          {
+            "numero": 1,
+            "nbs": "111032200",
+            "cst": "000",
+            "cClassTrib": "000001",
+            "baseCalculo": "87850.00"
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "estadoItem": "CALCULADO",
+        "gIBSCBS": {
+          "vBC": "87850.00",
+          "gIBSUF": {
+            "pIBSUF": "0.10",
+            "vIBSUF": "87.85"
+          },
+          "gIBSMun": {
+            "pIBSMun": "0.00",
+            "vIBSMun": "0.00"
+          },
+          "vIBS": "87.85",
+          "gCBS": {
+            "pCBS": "0.90",
+            "vCBS": "790.65"
+          }
+        }
+      }
+    },
+    {
+      "endpoint": "/calculadora/observabilidade/regime-geral",
+      "request": {
+        "id": "fiscal-consulting-2026",
+        "versao": "1.0.0",
+        "dhFatoGerador": "2026-01-12T10:00:00-03:00",
+        "municipio": 3550308,
+        "uf": "SP",
+        "itens": [
+          {
+            "numero": 1,
+            "nbs": "114011100",
+            "cst": "000",
+            "cClassTrib": "000001",
+            "baseCalculo": "34300.00"
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "estadoItem": "CALCULADO",
+        "gIBSCBS": {
+          "vBC": "34300.00",
+          "gIBSUF": {
+            "pIBSUF": "0.10",
+            "vIBSUF": "34.30"
+          },
+          "gIBSMun": {
+            "pIBSMun": "0.00",
+            "vIBSMun": "0.00"
+          },
+          "vIBS": "34.30",
+          "gCBS": {
+            "pCBS": "0.90",
+            "vCBS": "308.70"
+          }
+        }
+      }
+    },
+    {
+      "endpoint": "/calculadora/observabilidade/regime-geral",
+      "request": {
+        "id": "fiscal-software-2029",
+        "versao": "1.0.0",
+        "dhFatoGerador": "2029-01-12T10:00:00-03:00",
+        "municipio": 3550308,
+        "uf": "SP",
+        "itens": [
+          {
+            "numero": 1,
+            "nbs": "111032200",
+            "cst": "000",
+            "cClassTrib": "000001",
+            "baseCalculo": "87850.00",
+            "aliquotasNominais": {
+              "cbs": "9.0",
+              "ibsEstadual": "1.0",
+              "ibsMunicipal": "0.9"
+            }
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "estadoItem": "CALCULO_SIMULADO",
+        "gIBSCBS": {
+          "vBC": "87850.00",
+          "gIBSUF": {
+            "pIBSUF": "1.00",
+            "vIBSUF": "878.50"
+          },
+          "gIBSMun": {
+            "pIBSMun": "0.90",
+            "vIBSMun": "790.65"
+          },
+          "vIBS": "1669.15",
+          "gCBS": {
+            "pCBS": "9.00",
+            "vCBS": "7906.50"
+          }
+        }
+      }
+    },
+    {
+      "endpoint": "/calculadora/observabilidade/regime-geral",
+      "request": {
+        "id": "fiscal-consulting-2029",
+        "versao": "1.0.0",
+        "dhFatoGerador": "2029-01-12T10:00:00-03:00",
+        "municipio": 3550308,
+        "uf": "SP",
+        "itens": [
+          {
+            "numero": 1,
+            "nbs": "114011100",
+            "cst": "000",
+            "cClassTrib": "000001",
+            "baseCalculo": "34300.00",
+            "aliquotasNominais": {
+              "cbs": "9.0",
+              "ibsEstadual": "1.0",
+              "ibsMunicipal": "0.9"
+            }
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "estadoItem": "CALCULO_SIMULADO",
+        "gIBSCBS": {
+          "vBC": "34300.00",
+          "gIBSUF": {
+            "pIBSUF": "1.00",
+            "vIBSUF": "343.00"
+          },
+          "gIBSMun": {
+            "pIBSMun": "0.90",
+            "vIBSMun": "308.70"
+          },
+          "vIBS": "651.70",
+          "gCBS": {
+            "pCBS": "9.00",
+            "vCBS": "3087.00"
+          }
+        }
+      }
+    },
+    {
+      "endpoint": "/calculadora/observabilidade/regime-geral",
+      "request": {
+        "id": "fiscal-software-2033",
+        "versao": "1.0.0",
+        "dhFatoGerador": "2033-01-12T10:00:00-03:00",
+        "municipio": 3550308,
+        "uf": "SP",
+        "itens": [
+          {
+            "numero": 1,
+            "nbs": "111032200",
+            "cst": "000",
+            "cClassTrib": "000001",
+            "baseCalculo": "87850.00",
+            "aliquotasNominais": {
+              "cbs": "9.0",
+              "ibsEstadual": "10.0",
+              "ibsMunicipal": "9.0"
+            }
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "estadoItem": "CALCULO_SIMULADO",
+        "gIBSCBS": {
+          "vBC": "87850.00",
+          "gIBSUF": {
+            "pIBSUF": "10.00",
+            "vIBSUF": "8785.00"
+          },
+          "gIBSMun": {
+            "pIBSMun": "9.00",
+            "vIBSMun": "7906.50"
+          },
+          "vIBS": "16691.50",
+          "gCBS": {
+            "pCBS": "9.00",
+            "vCBS": "7906.50"
+          }
+        }
+      }
+    },
+    {
+      "endpoint": "/calculadora/observabilidade/regime-geral",
+      "request": {
+        "id": "fiscal-consulting-2033",
+        "versao": "1.0.0",
+        "dhFatoGerador": "2033-01-12T10:00:00-03:00",
+        "municipio": 3550308,
+        "uf": "SP",
+        "itens": [
+          {
+            "numero": 1,
+            "nbs": "114011100",
+            "cst": "000",
+            "cClassTrib": "000001",
+            "baseCalculo": "34300.00",
+            "aliquotasNominais": {
+              "cbs": "9.0",
+              "ibsEstadual": "10.0",
+              "ibsMunicipal": "9.0"
+            }
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "estadoItem": "CALCULO_SIMULADO",
+        "gIBSCBS": {
+          "vBC": "34300.00",
+          "gIBSUF": {
+            "pIBSUF": "10.00",
+            "vIBSUF": "3430.00"
+          },
+          "gIBSMun": {
+            "pIBSMun": "9.00",
+            "vIBSMun": "3087.00"
+          },
+          "vIBS": "6517.00",
+          "gCBS": {
+            "pCBS": "9.00",
+            "vCBS": "3087.00"
+          }
+        }
+      }
     }
   ],
   "simples": [

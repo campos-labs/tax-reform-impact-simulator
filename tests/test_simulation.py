@@ -155,20 +155,35 @@ def test_missing_classification_and_outside_scope_appear_in_summary(published, c
     assert scenario["rtc_net"] is None
 
 
-@pytest.mark.parametrize("case", ORACLE["regular"][::2])
-def test_regular_calculator_reference_per_component(case):
+@pytest.mark.parametrize("case", [case for case in ORACLE["regular"] if case["endpoint"].endswith("/regime-geral")],
+                         ids=lambda case: case["request"]["id"])
+def test_regular_calculator_reference_per_component(case, published, config):
     expected = case["response"]["gIBSCBS"]
-    for block, rate_key, value_key in (
-        ("gCBS", "pCBS", "vCBS"), ("gIBSUF", "pIBSUF", "vIBSUF"), ("gIBSMun", "pIBSMun", "vIBSMun"),
+    item, = case["request"]["itens"]
+    rates = item.get("aliquotasNominais", {"cbs": ".9", "ibsEstadual": ".1", "ibsMunicipal": "0"})
+    assert case["status"] == 200
+    batch = load_batch(published, BASE_BATCH)
+    operation, = [op for op in batch.operations
+                  if op.nbs == item["nbs"] and op.status == "ACTIVE" and op.simple_option == "1"]
+    year = int(case["request"]["dhFatoGerador"][:4])
+    results = {row["component"]: row for row in simulate(batch, config).detail
+               if row["nfse_key"] == operation.nfse_key and row["scenario_year"] == year and row["simple_share"] == D(0)}
+    for component, nominal, block, rate_key, value_key in (
+        ("cbs", "cbs", "gCBS", "pCBS", "vCBS"), ("ibs_state", "ibsEstadual", "gIBSUF", "pIBSUF", "vIBSUF"),
+        ("ibs_municipal", "ibsMunicipal", "gIBSMun", "pIBSMun", "vIBSMun"),
     ):
-        rate = D(expected[block][rate_key])
-        base = D(case["request"]["itens"][0]["baseCalculo"])
-        assert fiscal_amount(base, rate) == (D(expected["vBC"]), rate, D(expected[block][value_key]))
+        official = (D(expected["vBC"]), D(expected[block][rate_key]), D(expected[block][value_key]))
+        assert fiscal_amount(D(item["baseCalculo"]), D(rates[nominal])) == official
+        result = results[component]
+        tax = result["debit"] if operation.direction == "REVENUE" else result["regular_credit_potential"]
+        assert (result["base"], result["effective_rate"], tax) == official
 
 
-@pytest.mark.parametrize("case", ORACLE["regular"][1::2])
+@pytest.mark.parametrize("case", [case for case in ORACLE["regular"] if case["endpoint"].endswith("/base-calculo-unificada-nfse")],
+                         ids=lambda case: case["request"]["anoFatoGerador"])
 def test_unified_nfse_reference_and_missing_values(case):
     received = case["request"]
+    assert case["status"] == 200
     kwargs = dict(policy="GROSS_LESS_LEGACY", year=received["anoFatoGerador"],
                   service_value=D(received["vServ"]), discount=D(received["vDescIncond"]),
                   iss=D(received["vISSQN"]), pis=D(received["vPIS"]), cofins=D(received["vCOFINS"]), document_base=None)
