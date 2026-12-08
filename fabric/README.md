@@ -26,7 +26,7 @@ Os originais ficam em `Files/fiscal_ingestion/originals/<prefixo SHA-256>/<SHA-2
 
 `bronze.ingestion_batches` registra `COMPLETED` **após** as demais gravações. Consumidores devem filtrar esse registro, como faz `SparkDeltaStore.published_rows()`: tabelas físicas podem conter partições ainda não publicadas. Não há transação conjunta entre tabelas. O fluxo exige um escritor serial; reexecução de lote incompleto substitui apenas sua partição, e lote concluído é imutável.
 
-A versão da wheel integra a identidade do lote e fica em `bronze.ingestion_batches.parser_version`. Ao alterar o comportamento da ingestão, incremente a versão do pacote. Na primeira publicação com a coluna nova, o Spark a adiciona à tabela existente. Lotes anteriores preservam o ID, o fingerprint e a data de publicação e ficam com `parser_version` nulo.
+A versão da última wheel que alterou a ingestão integra a identidade do lote e fica em `bronze.ingestion_batches.parser_version`. Atualize `PARSER_VERSION` quando mudar a interpretação fiscal na ingestão. A primeira publicação com a coluna nova a adiciona à tabela existente, preservando IDs, fingerprints e datas anteriores.
 
 No SQL Analytics Endpoint, use o `batch_id` retornado pelo Notebook para conferir as operações desse lote após a sincronização das tabelas.
 
@@ -42,4 +42,27 @@ GROUP BY s.status, s.direction;
 
 Os testes locais verificam contratos e recuperação entre gravações. Use o workspace de desenvolvimento para validar alterações na wheel, no acesso ao OneLake, nas operações Delta e na sincronização. [Arquivos e tabelas do Lakehouse](https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-notebook-load-data) e [gravação Delta com predicado](https://learn.microsoft.com/en-us/fabric/data-engineering/delta-optimization-and-v-order).
 
-Referências: [conexão Git](https://learn.microsoft.com/en-us/fabric/cicd/git-integration/git-get-started), [tipos suportados](https://learn.microsoft.com/en-us/fabric/cicd/git-integration/intro-to-git-integration), [Environment](https://learn.microsoft.com/en-us/fabric/data-engineering/environment-git-and-deployment-pipeline) e [Lakehouse](https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-git-deployment-pipelines).
+## Simulação tributária
+
+Abra o Notebook `run_tax_simulation` com o mesmo Lakehouse e Environment. Informe `BATCH_ID` de uma ingestão concluída e o conteúdo JSON em `PREMISSAS_JSON`. O [exemplo sintético](../examples/data/scenarios_v1.json) declara a data fiscal, as alíquotas em pontos percentuais, as hipóteses de fornecedor e as frações monetárias do Simples entre 0 e 1. Use `PUBLICAR=False` para conferir a saída antes de materializar em Gold.
+
+- `DOCUMENT_2026` usa a base documental na competência do lote. A condição de dispensa do ano-teste fica em `test_relief`.
+- `NET_PRICE` usa o preço líquido informado para cada operação. `GROSS_LESS_LEGACY` preserva o bruto e deduz desconto incondicional e tributos legados vigentes com evidência. Em períodos futuros, o ISS para composição da base exige valor explícito em `operations`.
+- `regular_credit_assumed` permite estimar potencial regular sob hipótese. `simple_credit` recebe hipótese por componente com fonte. O crédito documentado e a evidência de apropriação têm campos distintos. IBS agregado do Simples permanece sem repartição quando faltam valores por componente.
+
+A [referência de testes](../tests/fixtures/rtc_oracle.json) registra requisições e recortes das respostas executadas no perfil offline das duas calculadoras. Fixe o commit indicado, gere a base SQLite com as migrações Flyway do Regime Regular e use a mesma base no Simples. Os gabaritos são consumidos localmente por pytest. [Regime Regular](https://github.com/ReceitaFederal/calculadora-rtc-regime-regular) e [Simples Nacional](https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional).
+
+Gold registra `simulation_runs`, `simulation_detail`, `simulation_summary` e `source_trace`. Consuma uma execução e um cenário de cada vez. O manifesto `COMPLETED` é gravado após as demais tabelas. `coverage_status` e `coverage_reasons_json` indicam a disponibilidade fiscal. A mesma assinatura reutiliza a execução e uma alteração nas premissas gera outro ID. Use um único escritor e dimensione o recorte ao volume que cabe na sessão Spark.
+
+```sql
+DECLARE @run_id varchar(64) = '<simulation_run_id>';
+
+SELECT s.scenario_year, s.simple_share, s.coverage_status, s.active_operations,
+       s.rtc_debit_known, s.rtc_credit_potential_known, s.rtc_net
+FROM gold.simulation_summary AS s
+JOIN gold.simulation_runs AS r ON r.simulation_run_id = s.simulation_run_id
+WHERE r.status = 'COMPLETED' AND r.simulation_run_id = @run_id
+ORDER BY s.scenario_year, s.simple_share;
+```
+
+[Conexão Git](https://learn.microsoft.com/en-us/fabric/cicd/git-integration/git-get-started) · [Environment](https://learn.microsoft.com/en-us/fabric/data-engineering/environment-git-and-deployment-pipeline) · [Lakehouse](https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-git-deployment-pipelines).

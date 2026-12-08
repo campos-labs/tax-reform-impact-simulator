@@ -98,6 +98,7 @@ Preservar os contratos úteis da POC: `simulation_runs`, `simulation_detail`, `s
 * **Origem:** separar dado observado, cálculo determinístico e hipótese. O ano projetado não muda a competência dos arquivos. Alíquotas hipotéticas não recebem rótulo de oficiais; valores da POC não são parâmetros legais padrão.
 * **Cenários:** definir política de base/preço, tributos legados, reduções, vigência e condições de crédito. Não aplicar alíquota futura ao bruto legado como se a base estivesse legalmente determinada. Novos anos e exceções exigem suporte e testes.
 * **Precisão:** usar `Decimal`/`DECIMAL`, escala monetária 2 e escala intermediária e de percentuais de pelo menos 6, com arredondamento explícito por operação/tributo. Regras ficam no código e catálogo versionados; premissas operacionais, na configuração. Comparar contratos delimitados entre motores, não apenas totais coincidentes.
+* **Recorte RTC:** publicar base com duas casas, alíquota efetiva com quatro e valor por componente com duas, usando `HALF_EVEN` no percurso confrontado com a calculadora do Regime Regular. Totalizar componentes calculados. Preservar as taxas nominais de cada cenário, com origem explícita e sem aplicar novamente o fator de transição.
 
 ### Fornecedores e créditos
 * **Regimes:** distinguir opção pelo Simples, recolhimento de IBS/CBS no período e hipótese de migração. Recolher IBS/CBS pelo regime regular não significa necessariamente sair do Simples.
@@ -124,6 +125,7 @@ Preservar os contratos úteis da POC: `simulation_runs`, `simulation_detail`, `s
 
 ### Publicação e falhas
 * **Processamento:** operação inicial serial e controlada, sem escritores concorrentes independentes. A ingestão isola gravações por lote e registra a conclusão depois das tabelas Delta. Consumidores usam apenas lotes concluídos. A simulação aplica o mesmo princípio às suas execuções e preserva o último resultado válido.
+* **Cobertura fiscal:** o manifesto Gold registra a conclusão técnica. O resumo por cenário mantém motivos e cobertura fiscal próprios. Débitos conhecidos e créditos potenciais ficam disponíveis em colunas próprias quando o líquido consolidado é indeterminado.
 * **Disponibilidade:** o Pipeline publica os resultados e atualiza o enquadramento do modelo semântico. Distinguir processamento concluído de disponibilidade no BI; falha de atualização do relatório não exige recalcular impostos.
 
 ### Consulta no Power BI

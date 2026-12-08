@@ -91,7 +91,7 @@ wheels = [
 
 [[package]]
 name = "tax-reform-impact-simulator"
-version = "0.2.0.dev2"
+version = "0.3.0.dev1"
 source = { editable = "." }
 dependencies = [
     { name = "lxml" },

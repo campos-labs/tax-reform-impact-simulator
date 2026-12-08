@@ -1,0 +1,16 @@
+{
+  "version": "servicos-sp-v1",
+  "origin": "Anexos VII/VIII históricos da POC e tabelas RTC da calculadora 1.7.3. Correlações são candidatas, sujeitas ao contexto da operação.",
+  "references": [
+    "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/rtc",
+    "https://github.com/ReceitaFederal/calculadora-rtc-regime-regular/tree/354241487cc78173aa4836084b4a29c4da29d353",
+    "https://github.com/campos-labs/tax-reform-impact-simulator/blob/2c20899909d5962b508ad842b3ab0c048b9945b2/examples/data/rtc_service_rules.csv"
+  ],
+  "rules": [
+    {"service_code": "010501", "nbs": "111032200", "cindop": "100501", "cst": "000", "cclasstrib": "000001", "valid_from": "2026-01-01", "valid_to": null, "reductions": ["0", "0", "0"]},
+    {"service_code": "010701", "nbs": "115013000", "cindop": "050101", "cst": "000", "cclasstrib": "000001", "valid_from": "2026-01-01", "valid_to": null, "reductions": ["0", "0", "0"]},
+    {"service_code": "010701", "nbs": "115013000", "cindop": "050102", "cst": "000", "cclasstrib": "000001", "valid_from": "2026-01-01", "valid_to": null, "reductions": ["0", "0", "0"]},
+    {"service_code": "010701", "nbs": "115013000", "cindop": "100301", "cst": "000", "cclasstrib": "000001", "valid_from": "2026-01-01", "valid_to": null, "reductions": ["0", "0", "0"]},
+    {"service_code": "170101", "nbs": "114011100", "cindop": "100301", "cst": "000", "cclasstrib": "000001", "valid_from": "2026-01-01", "valid_to": null, "reductions": ["0", "0", "0"]}
+  ]
+}

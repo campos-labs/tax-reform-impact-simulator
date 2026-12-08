@@ -33,6 +33,12 @@ O catálogo EFD empacotado usa as linhas da obrigação e dos registros acima em
 
 A pré-validação bloqueia divergências de cancelamento e lotes que misturam NFS-e de produção e homologação. Movimentos de outros blocos da EFD ficam preservados em Bronze e são sinalizados no diagnóstico de cobertura do Bloco A.
 
+## Simulação tributária
+
+O núcleo usa um `batch_id` concluído e uma configuração explícita de 2026, 2029 e 2033. O recorte inicial cobre operações domésticas de software, suporte e consultoria em São Paulo para a empresa em regime regular. O catálogo registra correlações candidatas. A ambiguidade e as lacunas de dados ficam na cobertura do resultado.
+
+Use as [premissas sintéticas](examples/data/scenarios_v1.json) no Notebook de simulação. O [guia do Fabric](fabric/README.md#simulação-tributária) descreve as políticas de base, o registro de execução e a consulta aos resultados.
+
 ## Exemplo de referência
 
 [Notebook da POC](examples/poc_fabric_tax_simulation.ipynb) com massa sintética e catálogos da [pesquisa original](https://github.com/campos-labs/project-hub/tree/6c301455fce7a182a044ea5f44bba88e8f6731c2/docs/rfcs/002-tax-reform-impact-simulator/research). XMLs, TXT e CSVs preservam os bytes da origem; o manifesto corrige o checksum de um XML com LF final.

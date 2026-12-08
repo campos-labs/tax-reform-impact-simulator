@@ -1,0 +1,233 @@
+{
+  "db_sha256": "fd8598c5eba486e21a61b4cbfa4d0fa35e537d20b5a801f1b69af550f6ce578a",
+  "regular_commit": "354241487cc78173aa4836084b4a29c4da29d353",
+  "simples_commit": "f90b6525e6d5823e784baecfc6fef0ad2f04b74f",
+  "regular": [
+    {
+      "endpoint": "/calculadora/observabilidade/regime-geral",
+      "request": {
+        "id": "fiscal-support-2026",
+        "versao": "1.0.0",
+        "dhFatoGerador": "2026-01-12T10:00:00-03:00",
+        "municipio": 3550308,
+        "uf": "SP",
+        "itens": [
+          {
+            "numero": 1,
+            "nbs": "115013000",
+            "cst": "000",
+            "cClassTrib": "000001",
+            "baseCalculo": "43925.00"
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "estadoItem": "CALCULADO",
+        "gIBSCBS": {
+          "vBC": "43925.00",
+          "gIBSUF": {
+            "pIBSUF": "0.10",
+            "vIBSUF": "43.92"
+          },
+          "gIBSMun": {
+            "pIBSMun": "0.00",
+            "vIBSMun": "0.00"
+          },
+          "vIBS": "43.92",
+          "gCBS": {
+            "pCBS": "0.90",
+            "vCBS": "395.32"
+          }
+        }
+      }
+    },
+    {
+      "endpoint": "/calculadora/base-calculo/base-calculo-unificada-nfse",
+      "request": {
+        "anoFatoGerador": 2026,
+        "opSimpNac": 1,
+        "situacao": "comum",
+        "vServ": "50000.00",
+        "vDescIncond": "0.00",
+        "vISSQN": "1450.00",
+        "vPIS": "825.00",
+        "vCOFINS": "3800.00"
+      },
+      "status": 200,
+      "response": {
+        "avisos": [],
+        "baseRG": 43925.0,
+        "baseSN": null,
+        "erros": []
+      }
+    },
+    {
+      "endpoint": "/calculadora/observabilidade/regime-geral",
+      "request": {
+        "id": "fiscal-support-2029",
+        "versao": "1.0.0",
+        "dhFatoGerador": "2029-01-12T10:00:00-03:00",
+        "municipio": 3550308,
+        "uf": "SP",
+        "itens": [
+          {
+            "numero": 1,
+            "nbs": "115013000",
+            "cst": "000",
+            "cClassTrib": "000001",
+            "baseCalculo": "43925.00",
+            "aliquotasNominais": {
+              "cbs": "9.0",
+              "ibsEstadual": "1.0",
+              "ibsMunicipal": "0.9"
+            }
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "estadoItem": "CALCULO_SIMULADO",
+        "gIBSCBS": {
+          "vBC": "43925.00",
+          "gIBSUF": {
+            "pIBSUF": "1.00",
+            "vIBSUF": "439.25"
+          },
+          "gIBSMun": {
+            "pIBSMun": "0.90",
+            "vIBSMun": "395.32"
+          },
+          "vIBS": "834.57",
+          "gCBS": {
+            "pCBS": "9.00",
+            "vCBS": "3953.25"
+          }
+        }
+      }
+    },
+    {
+      "endpoint": "/calculadora/base-calculo/base-calculo-unificada-nfse",
+      "request": {
+        "anoFatoGerador": 2029,
+        "opSimpNac": 1,
+        "situacao": "comum",
+        "vServ": "50000.00",
+        "vDescIncond": "0.00",
+        "vISSQN": "1450.00",
+        "vPIS": "0.00",
+        "vCOFINS": "0.00"
+      },
+      "status": 200,
+      "response": {
+        "avisos": [],
+        "baseRG": 48550.0,
+        "baseSN": null,
+        "erros": []
+      }
+    },
+    {
+      "endpoint": "/calculadora/observabilidade/regime-geral",
+      "request": {
+        "id": "fiscal-support-2033",
+        "versao": "1.0.0",
+        "dhFatoGerador": "2033-01-12T10:00:00-03:00",
+        "municipio": 3550308,
+        "uf": "SP",
+        "itens": [
+          {
+            "numero": 1,
+            "nbs": "115013000",
+            "cst": "000",
+            "cClassTrib": "000001",
+            "baseCalculo": "43925.00",
+            "aliquotasNominais": {
+              "cbs": "9.0",
+              "ibsEstadual": "10.0",
+              "ibsMunicipal": "9.0"
+            }
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "estadoItem": "CALCULO_SIMULADO",
+        "gIBSCBS": {
+          "vBC": "43925.00",
+          "gIBSUF": {
+            "pIBSUF": "10.00",
+            "vIBSUF": "4392.50"
+          },
+          "gIBSMun": {
+            "pIBSMun": "9.00",
+            "vIBSMun": "3953.25"
+          },
+          "vIBS": "8345.75",
+          "gCBS": {
+            "pCBS": "9.00",
+            "vCBS": "3953.25"
+          }
+        }
+      }
+    },
+    {
+      "endpoint": "/calculadora/base-calculo/base-calculo-unificada-nfse",
+      "request": {
+        "anoFatoGerador": 2033,
+        "opSimpNac": 1,
+        "situacao": "comum",
+        "vServ": "50000.00",
+        "vDescIncond": "0.00",
+        "vISSQN": "0.00",
+        "vPIS": "0.00",
+        "vCOFINS": "0.00"
+      },
+      "status": 200,
+      "response": {
+        "avisos": [],
+        "baseRG": 50000.0,
+        "baseSN": null,
+        "erros": []
+      }
+    }
+  ],
+  "simples": [
+    {
+      "endpoint": "/calculadora/observabilidade/simples-nacional",
+      "request": {
+        "id": "fiscal-support-simples",
+        "versao": "2.0.0",
+        "data": "2029-03-15",
+        "tpDoc": "91",
+        "CRT": "1",
+        "opSimpNac": "3",
+        "regApIBSCBSSN": "1",
+        "itens": [
+          {
+            "numero": 1,
+            "cAtivSN": "07",
+            "nbs": "115013000",
+            "cClassTrib": "000001",
+            "baseCalculo": "20000.00",
+            "valorImpostoSeletivo": "0",
+            "pIBSSN": "0.05",
+            "pCBSSN": "0.75",
+            "tribISSQN": "1",
+            "tpRetISSQN": "1"
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "estadoItem": "CALCULADO",
+        "tribCalc": {
+          "vBC": "20000.00",
+          "pIBSSN": "0.05",
+          "vIBSSN": "10.00",
+          "pCBSSN": "0.75",
+          "vCBSSN": "150.00"
+        }
+      }
+    }
+  ]
+}

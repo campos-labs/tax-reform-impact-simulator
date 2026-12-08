@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from hashlib import sha256
-from importlib.metadata import version
 import json
 import re
 
@@ -23,7 +22,8 @@ from .nfse_nacional import (
 )
 
 INGESTION_CONTRACT_VERSION = 1
-PARSER_VERSION = version("tax-reform-impact-simulator")
+# Versão da última wheel que alterou a ingestão. Evoluções de outros módulos mantêm a identidade dos lotes.
+PARSER_VERSION = "0.2.0.dev2"
 _CNPJ = re.compile(r"[0-9A-Z]{12}[0-9]{2}", re.ASCII)
 _CNPJ_WEIGHTS = ((5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2), (6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2))
 
