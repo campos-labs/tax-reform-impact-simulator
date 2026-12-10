@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13"
+          checksum: f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9
+          require-checksums: true
+          enable-cache: false
+
+      - name: Instalar Python de .python-version
+        run: uv python install
+
+      - name: Sincronizar dependências
+        run: uv sync --locked
+
+      - name: Executar Ruff
+        run: uv run --locked ruff check src tests
+
+      - name: Executar pytest com cobertura
+        run: uv run --locked pytest -q --cov --cov-report=term-missing
+
+      - name: Construir distribuições e validar a wheel isolada
+        run: sh scripts/validate-wheel.sh

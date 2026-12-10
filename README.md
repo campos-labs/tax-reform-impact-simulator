@@ -6,12 +6,13 @@ Estimativas de impacto tributário, resultado operacional e caixa a partir de da
 
 O desenvolvimento e os testes usam Python 3.13.18, fixado em `.python-version`. A wheel é compatível com a série 3.13 do Fabric Runtime 2.0 e usa `lxml` para validar XML offline.
 
-### Testes e cobertura
+### Lint, testes e cobertura
 
-Na raiz do repositório, use o `uv` para instalar as dependências do lock e executar a suíte.
+Na raiz do repositório, use o `uv` para instalar as dependências do lock, verificar os arquivos Python de `src/` e `tests/` com Ruff e executar a suíte.
 
 ```sh
 uv sync --locked
+uv run --locked ruff check src tests
 uv run --locked pytest -q
 ```
 
@@ -26,36 +27,19 @@ O primeiro comando mostra a cobertura de linhas do pacote e as linhas ausentes p
 
 ### Distribuição e validação isolada da wheel
 
-`uv build` gera a distribuição fonte e a wheel em `dist/`. Para verificar uma wheel recém-construída, execute o bloco abaixo na raiz do checkout com um shell POSIX e `sha256sum`. O bloco usa um diretório temporário fora do checkout e o remove ao terminar. O provisionamento pode baixar Python e dependências.
+Para construir a distribuição fonte e a wheel e validar a wheel gerada, execute na raiz do checkout com um shell POSIX e `sha256sum`:
 
 ```sh
-(
-  set -eu
-  work="$(mktemp -d /tmp/tax-reform-wheel.XXXXXXXX)"
-  trap 'rm -rf -- "$work"' EXIT
-
-  uv build --out-dir "$work/dist"
-  uv export --locked --no-dev --no-emit-project --no-hashes \
-    --format requirements.txt --output-file "$work/runtime-constraints.txt"
-
-  mkdir -p "$work/input/nfse_nacional" "$work/run"
-  cp examples/data/efd_contribuicoes_reference.txt "$work/input/"
-  cp examples/data/nfse_nacional/*.xml "$work/input/nfse_nacional/"
-  cp tests/wheel_smoke.py "$work/"
-
-  cd "$work/run"
-  uv venv --python 3.13.18 "$work/venv"
-  set -- "$work"/dist/*.whl
-  test "$#" -eq 1
-  test -f "$1"
-  sha256sum "$1"
-  uv pip install --python "$work/venv/bin/python" \
-    --constraints "$work/runtime-constraints.txt" "$1"
-  "$work/venv/bin/python" -I "$work/wheel_smoke.py" "$work/input"
-)
+sh scripts/validate-wheel.sh
 ```
 
+O script usa um diretório temporário fora do checkout. Ele imprime o SHA-256 da wheel, instala o arquivo em um venv separado com as versões de runtime do lock e executa o verificador com `python -I` sobre cópias das massas sintéticas. O temporário é removido ao terminar. O provisionamento pode baixar Python e dependências.
+
 O verificador confirma a origem do import no ambiente virtual, os recursos empacotados e a ingestão do lote sintético de janeiro de 2026. A saída registra o identificador do lote e os valores de receita ativa, compras ativas e receita cancelada.
+
+### Integração contínua
+
+O workflow `CI` executa o check `quality` em PRs para `main` e em pushes na `main`. O job usa `uv 0.13.13`, sincroniza o lock, executa Ruff e pytest com cobertura informativa e chama `sh scripts/validate-wheel.sh`. Os logs de cada run registram os resultados, a cobertura e a identidade da wheel e do lote.
 
 O [DESIGN.md](DESIGN.md) descreve os contratos da v1.0 e as integrações planejadas com Lakehouse, Pipeline e Notebook no Microsoft Fabric e com Power BI em Direct Lake. A estratégia para as definições nativas está no [guia do Fabric](fabric/README.md).
 
