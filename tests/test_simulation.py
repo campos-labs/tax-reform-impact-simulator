@@ -47,10 +47,9 @@ class Tables(dict):
 
 
 @pytest.fixture
-def published():
+def published(fiscal_inputs):
     parsed = ingest_fiscal_batch(
-        (DATA / "efd_contribuicoes_reference.txt").read_bytes(),
-        {path.name: path.read_bytes() for path in (DATA / "nfse_nacional").glob("*.xml")},
+        *fiscal_inputs,
         company_cnpj=COMPANY, competence="2026-01",
     )
     assert parsed.batch_id == BASE_BATCH
