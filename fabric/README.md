@@ -26,7 +26,7 @@ Os originais ficam em `Files/fiscal_ingestion/originals/<prefixo SHA-256>/<SHA-2
 
 `bronze.ingestion_batches` registra `COMPLETED` **após** as demais gravações. Consumidores devem filtrar esse registro, como faz `SparkDeltaStore.published_rows()`: tabelas físicas podem conter partições ainda não publicadas. Não há transação conjunta entre tabelas. O fluxo exige um escritor serial; reexecução de lote incompleto substitui apenas sua partição, e lote concluído é imutável.
 
-A versão da wheel integra a identidade do lote e fica em `bronze.ingestion_batches.parser_version`. Ao alterar o comportamento da ingestão, incremente a versão do pacote. Na primeira publicação com a coluna nova, o Spark a adiciona à tabela existente. Lotes anteriores preservam o ID, o fingerprint e a data de publicação e ficam com `parser_version` nulo.
+A versão da última wheel que alterou a ingestão integra a identidade do lote e fica em `bronze.ingestion_batches.parser_version`. Atualize `PARSER_VERSION` quando mudar a interpretação fiscal na ingestão. A primeira publicação com a coluna nova a adiciona à tabela existente, preservando IDs, fingerprints e datas anteriores.
 
 No SQL Analytics Endpoint, use o `batch_id` retornado pelo Notebook para conferir as operações desse lote após a sincronização das tabelas.
 
@@ -42,4 +42,29 @@ GROUP BY s.status, s.direction;
 
 Os testes locais verificam contratos e recuperação entre gravações. Use o workspace de desenvolvimento para validar alterações na wheel, no acesso ao OneLake, nas operações Delta e na sincronização. [Arquivos e tabelas do Lakehouse](https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-notebook-load-data) e [gravação Delta com predicado](https://learn.microsoft.com/en-us/fabric/data-engineering/delta-optimization-and-v-order).
 
-Referências: [conexão Git](https://learn.microsoft.com/en-us/fabric/cicd/git-integration/git-get-started), [tipos suportados](https://learn.microsoft.com/en-us/fabric/cicd/git-integration/intro-to-git-integration), [Environment](https://learn.microsoft.com/en-us/fabric/data-engineering/environment-git-and-deployment-pipeline) e [Lakehouse](https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-git-deployment-pipelines).
+## Simulação tributária
+
+Abra o Notebook `run_tax_simulation` com o mesmo Lakehouse e Environment. Informe `BATCH_ID` de uma ingestão concluída e o conteúdo JSON em `PREMISSAS_JSON`. O [exemplo sintético](../examples/data/scenarios_v1.json) declara a data fiscal, as alíquotas em pontos percentuais, as hipóteses de fornecedor e as frações monetárias do Simples entre 0 e 1. Use `PUBLICAR=False` para conferir a saída antes de materializar em Gold.
+
+- `DOCUMENT_2026` usa a base documental na competência do lote. A condição de dispensa do ano-teste fica em `test_relief`. `rtc_net`, quando disponível, representa débitos menos créditos comprovados antes da dispensa.
+- `NET_PRICE` usa o preço líquido informado para cada operação. `GROSS_LESS_LEGACY` preserva o bruto e deduz desconto incondicional e tributos legados vigentes com evidência. Em 2029, o ISS explícito em `operations` compõe a base e a projeção de ISS.
+- `regular_credit_assumed` permite estimar potencial regular sob hipótese. `simple_credit` recebe hipótese por componente com fonte. `withholding_mode` registra a forma de apuração por componente. O crédito documentado e a evidência de apropriação têm campos distintos. IBS agregado do Simples permanece sem repartição quando faltam valores por componente.
+- `simple_credit` e `appropriation` aceitam valores em centavos por `cbs`, `ibs_state` e `ibs_municipal`. Informe `simple_credit_source` ou `appropriation_source` conforme o caso. A apropriação documentada exige operação de compra no regime regular e na competência do ano-teste.
+- A base regular publicada é usada no cálculo do crédito. O resumo de ISS soma as projeções arredondadas das receitas ativas. As compras do Simples ficam fora das alíquotas do ano-teste, conforme o art. 348, III, c, da [LC 214/2025](https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm#art348).
+
+A [referência de testes](../tests/fixtures/rtc_oracle.json) guarda os commits, o hash da base usada, as requisições e os recortes das respostas. Para repetir o confronto, gere a base SQLite com `flyway:migrate` no checkout do Regime Regular e copie `calculadora/db/calculadora-pro.db` para o checkout do Simples. Com Java 25, construa os JARs pelo Maven Wrapper e execute no perfil `offline`, com `--server.address=127.0.0.1`. Envie os JSONs aos endpoints registrados sob `/api` e compare os campos selecionados. O pytest usa as respostas versionadas. [Regime Regular 1.7.3](https://github.com/ReceitaFederal/calculadora-rtc-regime-regular/tree/354241487cc78173aa4836084b4a29c4da29d353) · [Simples Nacional 1.0.2](https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional/tree/f90b6525e6d5823e784baecfc6fef0ad2f04b74f).
+
+Gold registra `simulation_runs`, `simulation_detail`, `simulation_summary` e `source_trace`. Consuma uma execução e um cenário de cada vez. O manifesto `COMPLETED` é gravado após as demais tabelas. `coverage_status` e `coverage_reasons_json` indicam a disponibilidade fiscal. A mesma assinatura reutiliza a execução e uma alteração nas premissas gera outro ID. Use um único escritor e dimensione o recorte ao volume que cabe na sessão Spark.
+
+```sql
+DECLARE @run_id varchar(64) = '<simulation_run_id>';
+
+SELECT s.scenario_year, s.simple_share, s.coverage_status, s.active_operations,
+       s.rtc_debit_known, s.rtc_credit_potential_known, s.rtc_net
+FROM gold.simulation_summary AS s
+JOIN gold.simulation_runs AS r ON r.simulation_run_id = s.simulation_run_id
+WHERE r.status = 'COMPLETED' AND r.simulation_run_id = @run_id
+ORDER BY s.scenario_year, s.simple_share;
+```
+
+[Conexão Git](https://learn.microsoft.com/en-us/fabric/cicd/git-integration/git-get-started) · [Environment](https://learn.microsoft.com/en-us/fabric/data-engineering/environment-git-and-deployment-pipeline) · [Lakehouse](https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-git-deployment-pipelines).

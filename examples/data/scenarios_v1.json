@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "source": "Ensaio sintético de software, suporte e consultoria em São Paulo. Alíquotas futuras e preços líquidos são hipóteses ilustrativas.",
+  "simple_shares": ["0", "0.5", "1"],
+  "scenarios": [
+    {
+      "date": "2026-01-12",
+      "rates": {"cbs": "0.9", "ibs_state": "0.1", "ibs_municipal": "0"},
+      "rate_source": "LC 214/2025, arts. 343, 346 e 348. Condição de dispensa não informada.",
+      "price_policy": "DOCUMENT_2026",
+      "regular_credit_assumed": true,
+      "legacy_iss_factor": "1",
+      "test_relief": null
+    },
+    {
+      "date": "2029-01-12",
+      "rates": {"cbs": "9", "ibs_state": "1", "ibs_municipal": "0.9"},
+      "rate_source": "Hipótese sintética de alíquotas aplicáveis em 2029. ISS observado como proxy para a alíquota municipal anterior à transição.",
+      "price_policy": "NET_PRICE",
+      "regular_credit_assumed": true,
+      "legacy_iss_factor": "0.9",
+      "suppliers": {
+        "44444444000191": {
+          "eligible": true,
+          "components": {"cbs": "SIMPLES", "ibs_state": "SIMPLES", "ibs_municipal": "SIMPLES"},
+          "source": "Hipótese para a compra de suporte. O recolhimento no Simples varia pela fração monetária do cenário."
+        }
+      },
+      "operations": {
+        "35503082299999999000191000000000100126011234567890": {"net_price": "87850"},
+        "35503082299999999000191000000000100226011234567894": {"net_price": "43925"},
+        "35503082233333333000191000000000200126011234567899": {"net_price": "34300"},
+        "35503082244444444000191000000000200226011234567892": {
+          "net_price": "20000", "cindop": "100301", "locality": "3550308",
+          "source": "Hipótese sintética de suporte remoto a adquirente domiciliado em São Paulo e preço líquido contratado de R$ 20 mil."
+        }
+      }
+    },
+    {
+      "date": "2033-01-12",
+      "rates": {"cbs": "9", "ibs_state": "10", "ibs_municipal": "9"},
+      "rate_source": "Hipótese sintética das alíquotas integrais por componente.",
+      "price_policy": "NET_PRICE",
+      "regular_credit_assumed": true,
+      "legacy_iss_factor": "0",
+      "suppliers": {
+        "44444444000191": {
+          "eligible": true,
+          "components": {"cbs": "SIMPLES", "ibs_state": "SIMPLES", "ibs_municipal": "SIMPLES"},
+          "source": "Hipótese para a compra de suporte. O recolhimento no Simples varia pela fração monetária do cenário."
+        }
+      },
+      "operations": {
+        "35503082299999999000191000000000100126011234567890": {"net_price": "87850"},
+        "35503082299999999000191000000000100226011234567894": {"net_price": "43925"},
+        "35503082233333333000191000000000200126011234567899": {"net_price": "34300"},
+        "35503082244444444000191000000000200226011234567892": {
+          "net_price": "20000", "cindop": "100301", "locality": "3550308",
+          "source": "Hipótese sintética de suporte remoto a adquirente domiciliado em São Paulo e preço líquido contratado de R$ 20 mil."
+        }
+      }
+    }
+  ]
+}
