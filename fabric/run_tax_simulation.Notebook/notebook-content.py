@@ -37,7 +37,8 @@ from dataclasses import asdict
 from decimal import Decimal
 import json
 
-from tax_reform_impact_simulator.simulation import simulate
+from tax_reform_impact_simulator.operation_checks import check_gold, check_silver
+from tax_reform_impact_simulator.simulation import calculate_simulation, prepare_simulation
 from tax_reform_impact_simulator.simulation_delta import SparkSimulationStore, publish_simulation
 from tax_reform_impact_simulator.simulation_input import load_batch
 
@@ -46,11 +47,18 @@ if not BATCH_ID or not PREMISSAS_JSON:
 
 premissas = json.loads(PREMISSAS_JSON, parse_float=Decimal)
 lote = load_batch(spark, BATCH_ID)
-resultado = simulate(lote, premissas)
+plano = prepare_simulation(lote, premissas)
+resultado = calculate_simulation(lote, plano)
 print(json.dumps({"simulation_run_id": resultado.run_id, "scenarios": resultado.summary},
                  ensure_ascii=False, default=str, indent=2))
 if PUBLICAR:
     store = SparkSimulationStore(spark)
-    receipt = publish_simulation(resultado, store)
+    from tax_reform_impact_simulator.operation_guard import one_lake_writer
+    import notebookutils
+    with one_lake_writer(notebookutils.runtime.context, notebookutils.credentials.getToken):
+        check_silver(spark, lote.batch_id, lote.company_cnpj, lote.competence, len(lote.operations))
+        receipt = publish_simulation(resultado, store, before_complete=lambda: check_gold(spark, plano, lote.operations))
+        if receipt.reused:
+            check_gold(spark, plano, lote.operations)
     print(json.dumps(asdict(receipt), ensure_ascii=False))
 

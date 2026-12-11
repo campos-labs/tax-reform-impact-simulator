@@ -327,3 +327,18 @@ def test_publish_last_reuse_and_history(published, config):
     assert second.run_id != first.run_id
     assert publish_simulation(second, store).simulation_run_id == second.run_id
     assert store.completed_run(first.run_id)["result_sha256"] == receipt.result_sha256
+
+
+def test_gold_integrity_failure_precedes_manifest(published, config):
+    result = simulate(load_batch(published, BASE_BATCH), config)
+    store = Gold()
+
+    def check():
+        assert store.tables[DETAIL, result.run_id]
+        assert store.completed_run(result.run_id) is None
+        raise ValueError("Divergência na conferência Gold")
+
+    with pytest.raises(ValueError, match="Divergência"):
+        publish_simulation(result, store, before_complete=check)
+    assert store.completed_run(result.run_id) is None
+    assert not publish_simulation(result, store, before_complete=lambda: None).reused

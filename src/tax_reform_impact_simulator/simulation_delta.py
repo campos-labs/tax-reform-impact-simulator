@@ -41,7 +41,7 @@ class Receipt:
     result_sha256: str
 
 
-def publish_simulation(result: Simulation, store) -> Receipt:
+def publish_simulation(result: Simulation, store, *, before_complete=None) -> Receipt:
     rows = {DETAIL: result.detail, SUMMARY: result.summary, TRACE: result.trace}
     digest = sha256(canonical_json({"run": result.run, "tables": rows}).encode()).hexdigest()
     previous = store.completed_run(result.run_id)
@@ -52,6 +52,8 @@ def publish_simulation(result: Simulation, store) -> Receipt:
 
     for name, records in rows.items():
         store.replace_run(name, result.run_id, records)
+    if before_complete is not None:
+        before_complete()
     store.replace_run(RUNS, result.run_id, (result.run | {
         "result_sha256": digest, "status": "COMPLETED",
         "published_at": datetime.now(timezone.utc).replace(tzinfo=None),

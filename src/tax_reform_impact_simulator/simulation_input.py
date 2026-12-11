@@ -5,6 +5,8 @@ from decimal import Decimal
 import json
 import re
 
+from .fabric_delta import ingestion_rows
+
 
 def amount(value) -> Decimal | None:
     if value is None:
@@ -79,6 +81,24 @@ def _operation(operation, note) -> FiscalOperation:
     )
 
 
+def _operations(documents, operations, document_count):
+    by_key = {note["nfse_key"]: note for note in documents}
+    if len(by_key) != len(documents) or len({op["nfse_key"] for op in operations}) != len(operations):
+        raise ValueError("A Silver contém chaves de NFS-e duplicadas.")
+    if len(operations) != document_count or any(op["nfse_key"] not in by_key for op in operations):
+        raise ValueError("A cobertura ou os vínculos do lote divergem da Silver.")
+    return tuple(_operation(op, by_key[op["nfse_key"]]) for op in sorted(operations, key=lambda op: op["nfse_key"]))
+
+
+def preview_inputs(lot):
+    """Usa a mesma projeção fiscal que a leitura da Silver, ainda em memória."""
+    rows = ingestion_rows(lot)
+    regimes = [record for record in rows["bronze.efd_lines"] if record["register"] == "0110"]
+    regime = json.loads(regimes[0]["raw_values_json"])[1] if len(regimes) == 1 else None
+    return regime, _operations(rows["silver.nfse_documents"], rows["silver.service_operations"],
+                               lot.coverage.document_count)
+
+
 def load_batch(spark, batch_id: str) -> FiscalBatch:
     """Lê uma competência publicada, sem reler arquivos fiscais."""
     if not re.fullmatch(r"[a-f0-9]{64}", batch_id):
@@ -100,16 +120,9 @@ def load_batch(spark, batch_id: str) -> FiscalBatch:
     regimes = rows("bronze.efd_lines", " AND register = '0110'")
     regime = json.loads(regimes[0]["raw_values_json"])[1] if len(regimes) == 1 else None
 
-    documents = rows("silver.nfse_documents")
-    by_key = {note["nfse_key"]: note for note in documents}
-    operations = rows("silver.service_operations")
-    if len(by_key) != len(documents) or len({op["nfse_key"] for op in operations}) != len(operations):
-        raise ValueError("A Silver contém chaves de NFS-e duplicadas.")
-    if len(operations) != coverage["document_count"] or any(op["nfse_key"] not in by_key for op in operations):
-        raise ValueError("A cobertura ou os vínculos do lote divergem da Silver.")
     return FiscalBatch(
         batch_id, manifest["company_cnpj"], manifest["competence"], manifest["result_sha256"], regime,
         coverage["observed_pis_payable"], coverage["observed_cofins_payable"], coverage["observed_iss_revenue"],
         tuple(sorted({issue["code"] for issue in diagnostics})),
-        tuple(_operation(op, by_key[op["nfse_key"]]) for op in sorted(operations, key=lambda op: op["nfse_key"])),
+        _operations(rows("silver.nfse_documents"), rows("silver.service_operations"), coverage["document_count"]),
     )

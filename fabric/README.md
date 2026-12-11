@@ -42,6 +42,19 @@ GROUP BY s.status, s.direction;
 
 Os testes locais verificam contratos e recuperação entre gravações. Use o workspace de desenvolvimento para validar alterações na wheel, no acesso ao OneLake, nas operações Delta e na sincronização. [Arquivos e tabelas do Lakehouse](https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-notebook-load-data) e [gravação Delta com predicado](https://learn.microsoft.com/en-us/fabric/data-engineering/delta-optimization-and-v-order).
 
+## Operação pelo Data Pipeline
+
+Vincule o Notebook `operate_tax_simulation` ao Lakehouse com schemas e ao Environment publicado. Confira a referência desse Notebook na atividade **Operar lote fiscal** do Pipeline `tax_reform_simulation_pipeline`. A identidade efetiva da atividade precisa ler os insumos e gravar em `Files` e nas tabelas Delta do Lakehouse. Os diagnósticos fiscais e os arquivos de entrada ficam no OneLake.
+
+1. Envie o TXT e os XMLs para uma pasta em `Files`. Envie as [premissas sintéticas](../examples/data/scenarios_v1.json) em JSON. Para complementar fornecedores, envie opcionalmente um CSV UTF-8 com cabeçalho `ano,cnpj,elegivel,cbs,ibs_estadual,ibs_municipal,origem`. `elegivel` aceita `true` ou `false`. Cada componente aceita `REGULAR`, `SIMPLES` ou `UNKNOWN`. Informe cada fornecedor e ano uma vez, no CSV ou no JSON.
+2. Execute com `MODO=PREVIEW`, `PASTA_LOTE`, `CNPJ`, `COMPETENCIA` e `ARQUIVO_PREMISSAS`. Preencha `ARQUIVO_COMPLEMENTOS` quando usado. Os caminhos são relativos a `Files`. Na saída de **Registrar resultado**, consulte `diagnostics_path` para conferir fontes, cobertura e premissas efetivas. Incompatibilidades fiscais geram `REJECTED` com diagnóstico. Uma revisão válida gera `READY` e `review_id`, inclusive quando a cobertura fiscal é parcial.
+3. Execute com `MODO=EXECUTE`, os mesmos parâmetros, `REVISAO_ID` e `JUSTIFICATIVA`. Mudança nas fontes, arquivos de configuração ou versão da wheel exige nova revisão. `REJECTED`, `REVIEW_REQUIRED` e `BUSY` são estados de negócio consultáveis na saída. Falhas técnicas aparecem no monitoramento do Pipeline. `COMPLETED` indica publicação técnica, com cobertura fiscal própria por cenário.
+4. Consulte os diagnósticos por `attempt_id`, o lote por `batch_id` e a Gold por `simulation_run_id`. Repetições com assinatura equivalente reutilizam o resultado. Uma mudança de premissa pode gerar nova simulação a partir do mesmo lote. Uma retificação fiscal exige nova revisão e preserva os resultados anteriores.
+
+O Pipeline e os caminhos manuais de publicação disputam a mesma trava `Files/.fiscal-publication.lock`. `BUSY` exige aguardar e reexecutar. Após interrupção abrupta, confirme no monitoramento que o processo indicado pelo metadado `attempt` terminou e que os escritores estão parados antes de remover manualmente uma trava abandonada. Reexecute com a mesma revisão para recuperar a publicação. Restrinja a escrita direta no Lakehouse a operadores autorizados, pois alterações feitas fora dos Notebooks não passam pela trava.
+
+As conferências PySpark verificam cardinalidade e proveniência entre Bronze e Silver, presença de chaves e rastreabilidade na Gold e reconciliação do ISS por cenário. O Pipeline e o Notebook manual de simulação aplicam essas conferências antes de concluir a publicação Gold. Use as consultas da seção seguinte com o ID devolvido pelo Pipeline.
+
 ## Simulação tributária
 
 Abra o Notebook `run_tax_simulation` com o mesmo Lakehouse e Environment. Informe `BATCH_ID` de uma ingestão concluída e o conteúdo JSON em `PREMISSAS_JSON`. O [exemplo sintético](../examples/data/scenarios_v1.json) declara a data fiscal, as alíquotas em pontos percentuais, as hipóteses de fornecedor e as frações monetárias do Simples entre 0 e 1. Use `PUBLICAR=False` para conferir a saída antes de materializar em Gold.

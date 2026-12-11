@@ -43,6 +43,8 @@ O workflow `CI` executa o check `quality` em PRs para `main` e em pushes na `mai
 
 O [DESIGN.md](DESIGN.md) descreve os contratos da v1.0 e as integrações planejadas com Lakehouse, Pipeline e Notebook no Microsoft Fabric e com Power BI em Direct Lake. A estratégia para as definições nativas está no [guia do Fabric](fabric/README.md).
 
+O [fluxo operacional](fabric/README.md#operação-pelo-data-pipeline) permite enviar o lote, revisar os diagnósticos e confirmar uma simulação com parâmetros no Fabric.
+
 ## Ingestão fiscal
 
 Use o [Notebook de ingestão](fabric/ingest_fiscal_batch.Notebook/notebook-content.py) com os parâmetros e o Environment descritos no [guia do Fabric](fabric/README.md). O lote aceita uma EFD-Contribuições `COD_VER=006` e XMLs da NFS-e Nacional de uma empresa e competência.
