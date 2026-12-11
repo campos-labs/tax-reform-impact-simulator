@@ -125,6 +125,8 @@ Preservar os contratos úteis da POC: `simulation_runs`, `simulation_detail`, `s
 
 ### Publicação e falhas
 * **Processamento:** operação inicial serial e controlada, sem escritores concorrentes independentes. A ingestão isola gravações por lote e registra a conclusão depois das tabelas Delta. Consumidores usam apenas lotes concluídos. A simulação aplica o mesmo princípio às suas execuções e preserva o último resultado válido.
+* **Confirmação:** o Pipeline registra a revisão dos arquivos e premissas e compara sua assinatura com a leitura efetivamente processada. A tentativa operacional tem identidade própria. O Pipeline e os Notebooks manuais compartilham a trava de publicação no OneLake.
+* **Integridade:** o percurso operacional confere proveniência, chaves e cardinalidade Bronze/Silver e reconcilia a Gold antes do manifesto final. Mudanças na operação ou na distribuição da wheel preservam a identidade fiscal enquanto a versão do motor e os insumos permanecerem iguais.
 * **Cobertura fiscal:** o manifesto Gold registra a conclusão técnica. O resumo por cenário mantém motivos e cobertura fiscal próprios. Débitos conhecidos e créditos potenciais ficam disponíveis em colunas próprias quando o líquido consolidado é indeterminado.
 * **Disponibilidade:** o Pipeline publica os resultados e atualiza o enquadramento do modelo semântico. Distinguir processamento concluído de disponibilidade no BI; falha de atualização do relatório não exige recalcular impostos.
 
