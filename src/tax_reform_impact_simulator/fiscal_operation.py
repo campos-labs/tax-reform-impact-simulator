@@ -16,9 +16,9 @@ from .fabric_delta import SparkDeltaStore, publish_ingestion
 from .normalization import IngestionResult, ingest_fiscal_batch, normalize_cnpj
 from .operation_checks import check_gold, check_silver
 from .operation_guard import PublicationBusy
-from .simulation import calculate_simulation, canonical_json, prepare_simulation, validate_assumptions
+from .simulation import calculate_simulation, canonical_json, prepare_simulation, validate_simulation_preview
 from .simulation_delta import SparkSimulationStore, publish_simulation
-from .simulation_input import load_batch
+from .simulation_input import load_batch, preview_inputs
 
 
 CONTROL = "fiscal_operation"
@@ -87,8 +87,6 @@ def prepare(files_root, folder, company, competence, assumptions_path, suppliers
         raise ValueError("O JSON de premissas deve conter um objeto.")
     if suppliers is not None:
         _include_suppliers(config, suppliers)
-    if lot.publishable:
-        validate_assumptions(config, lot.competence, {operation.nfse_key for operation in lot.operations})
     inputs = {
         "folder": folder, "company_cnpj": lot.company_cnpj, "competence": lot.competence,
         "batch_id": lot.batch_id, "parser_version": lot.parser_version, "schema_sha256": lot.schema_sha256,
@@ -128,14 +126,21 @@ def run_operation(files_root, spark, lock, *, mode, folder, company, competence,
         lot = prepared.lot
         response.update(batch_id=lot.batch_id, coverage=asdict(lot.coverage), issues=[asdict(issue) for issue in lot.issues])
         response["inputs"] = prepared.inputs
-        if mode == "PREVIEW" and lot.publishable:
-            review = str(uuid4())
-            response.update(status="READY", review_id=review)
-            _write_json(directory / "reviews" / f"{review}.json", response | {
-                "signature": prepared.signature, "effective_assumptions": prepared.assumptions,
-            })
-        elif mode == "PREVIEW":
+        if mode == "PREVIEW":
             response["status"] = "REJECTED"
+            response["effective_assumptions"] = prepared.assumptions
+            if lot.publishable:
+                regime, operations = preview_inputs(lot)
+                try:
+                    response["effective_assumptions"] = validate_simulation_preview(
+                        regime, operations, lot.competence, prepared.assumptions,
+                    )
+                except ValueError as error:
+                    response["simulation_error"] = str(error)
+                else:
+                    review = str(uuid4())
+                    response.update(status="READY", review_id=review)
+                    _write_json(directory / "reviews" / f"{review}.json", response | {"signature": prepared.signature})
         else:
             reviewed_path = directory / "reviews" / f"{UUID(review_id)}.json"
             review = json.loads(reviewed_path.read_text(encoding="utf-8")) if reviewed_path.is_file() else {}

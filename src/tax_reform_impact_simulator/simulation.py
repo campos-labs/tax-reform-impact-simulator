@@ -348,14 +348,33 @@ def validate_assumptions(config: Mapping, competence: str, known_notes: set[str]
     return scenarios, shares
 
 
-def prepare_simulation(batch: FiscalBatch, config: Mapping) -> SimulationPlan:
-    if batch.efd_regime not in {"1", "2", "3"}:
+def _simulation_scope(efd_regime, operations, competence, config):
+    if efd_regime not in {"1", "2", "3"}:
         raise ValueError("Regime 0110 ausente ou fora do recorte da simulação.")
-    if any(op.direction not in {"REVENUE", "PURCHASE"} or op.status not in {"ACTIVE", "CANCELLED"} for op in batch.operations):
+    if any(op.direction not in {"REVENUE", "PURCHASE"} or op.status not in {"ACTIVE", "CANCELLED"} for op in operations):
         raise ValueError("A Silver contém direção ou situação fora do contrato.")
-    if any(op.direction == "REVENUE" and op.status == "ACTIVE" and op.simple_option != "1" for op in batch.operations):
+    if any(op.direction == "REVENUE" and op.status == "ACTIVE" and op.simple_option != "1" for op in operations):
         raise ValueError("O recorte exige empresa analisada no regime regular.")
-    scenarios, shares = validate_assumptions(config, batch.competence, {op.nfse_key for op in batch.operations})
+    return validate_assumptions(config, competence, {op.nfse_key for op in operations})
+
+
+def validate_simulation_preview(efd_regime, operations, competence, config):
+    scenarios, shares = _simulation_scope(efd_regime, operations, competence, config)
+    _, _, rules = _catalog()
+    with localcontext() as context:
+        context.prec = 48
+        for scenario in scenarios:
+            for op in operations:
+                try:
+                    # As rejeições por documento e cenário independem da fração de compras elegíveis.
+                    _operation_details(op, scenario, shares[0], rules, {}, competence)
+                except ValueError as error:
+                    raise ValueError(f"NFS-e {op.nfse_key}, cenário {scenario['date'].year}: {error}") from error
+    return dict(config, scenarios=scenarios, simple_shares=shares)
+
+
+def prepare_simulation(batch: FiscalBatch, config: Mapping) -> SimulationPlan:
+    scenarios, shares = _simulation_scope(batch.efd_regime, batch.operations, batch.competence, config)
     catalog, catalog_hash, rules = _catalog()
     assumptions = canonical_json({"scenarios": scenarios, "shares": shares, "source": config["source"]})
     identity = {

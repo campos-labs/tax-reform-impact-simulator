@@ -38,6 +38,9 @@ def test_confirm_uses_reviewed_bytes_and_retains_attempts(tmp_path, parameters, 
     monkeypatch.setattr(fiscal_operation, "_publish", publish)
     preview = fiscal_operation.run_operation(tmp_path, None, lock, mode="PREVIEW", **parameters)
     assert preview["status"] == "READY" and not seen
+    diagnostics = json.loads((tmp_path / preview["diagnostics_path"]).read_text(encoding="utf-8"))
+    assert diagnostics["effective_assumptions"]["simple_shares"] == ["0", "0.5", "1"]
+    assert diagnostics["coverage"]["document_count"] == 5
     approval = dict(mode="EXECUTE", review_id=preview["review_id"], reason="Teste sintético")
     accepted = fiscal_operation.run_operation(tmp_path, None, lock, **approval, **parameters)
     assert accepted["status"] == "COMPLETED" and seen == [accepted["attempt_id"]]
@@ -68,6 +71,39 @@ def test_rejected_batch_and_busy_writer(tmp_path, parameters):
     (tmp_path / "entrada/efd.txt").write_bytes(b"invalid")
     rejected = fiscal_operation.run_operation(tmp_path, None, busy, mode="PREVIEW", **parameters)
     assert rejected["status"] == "REJECTED" and rejected["review_id"] is None
+
+
+@pytest.mark.parametrize(("scenario_index", "note", "supplement", "expected"), [
+    (0, "35503082233333333000191000000000200126011234567899",
+     {"appropriation": {"cbs": "308.71"}, "appropriation_source": "Comprovação sintética"},
+     "Apropriação superior ao valor documental"),
+    (1, "35503082299999999000191000000000100126011234567890",
+     {"cindop": "100301", "source": "Complemento sintético"},
+     "O complemento diverge"),
+    (1, "35503082244444444000191000000000200226011234567892",
+     {"simple_credit": {"cbs": "1"}, "simple_credit_source": "Complemento sintético"},
+     "Crédito do Simples informado para componente fora desse recolhimento"),
+])
+def test_preview_rejects_assumptions_incompatible_with_documents(
+    tmp_path, parameters, scenario_index, note, supplement, expected,
+):
+    path = tmp_path / parameters["assumptions_path"]
+    config = json.loads(path.read_text(encoding="utf-8"))
+    scenario = config["scenarios"][scenario_index]
+    scenario.setdefault("operations", {}).setdefault(note, {}).update(supplement)
+    if "simple_credit" in supplement:
+        scenario["suppliers"]["44444444000191"]["components"]["cbs"] = "REGULAR"
+    path.write_text(json.dumps(config), encoding="utf-8")
+
+    preview = fiscal_operation.run_operation(tmp_path, None, None, mode="PREVIEW", **parameters)
+
+    assert preview["status"] == "REJECTED" and preview["review_id"] is None
+    diagnostics = json.loads((tmp_path / preview["diagnostics_path"]).read_text(encoding="utf-8"))
+    assert expected in diagnostics["simulation_error"]
+    assert note in diagnostics["simulation_error"]
+    assert diagnostics["effective_assumptions"] == config
+    assert not (tmp_path / fiscal_operation.CONTROL / "reviews").exists()
+    assert not (tmp_path / "fiscal_ingestion").exists()
 
 
 def test_supplier_csv_conflicts_are_explicit(tmp_path, parameters):
