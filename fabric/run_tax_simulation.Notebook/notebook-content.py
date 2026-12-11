@@ -51,6 +51,9 @@ print(json.dumps({"simulation_run_id": resultado.run_id, "scenarios": resultado.
                  ensure_ascii=False, default=str, indent=2))
 if PUBLICAR:
     store = SparkSimulationStore(spark)
-    receipt = publish_simulation(resultado, store)
+    from tax_reform_impact_simulator.operation_guard import one_lake_writer
+    import notebookutils
+    with one_lake_writer(notebookutils.runtime.context, notebookutils.credentials.getToken):
+        receipt = publish_simulation(resultado, store)
     print(json.dumps(asdict(receipt), ensure_ascii=False))
 

@@ -1,0 +1,143 @@
+{
+  "properties": {
+    "description": "Conferência e execução de um lote fiscal revisado.",
+    "activities": [
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "f6b6519b-7096-b767-4f39-9dde7c8229b2",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "MODO": {
+              "value": {
+                "value": "@pipeline().parameters.MODO",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "PASTA_LOTE": {
+              "value": {
+                "value": "@pipeline().parameters.PASTA_LOTE",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "CNPJ": {
+              "value": {
+                "value": "@pipeline().parameters.CNPJ",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "COMPETENCIA": {
+              "value": {
+                "value": "@pipeline().parameters.COMPETENCIA",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "ARQUIVO_PREMISSAS": {
+              "value": {
+                "value": "@pipeline().parameters.ARQUIVO_PREMISSAS",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "ARQUIVO_COMPLEMENTOS": {
+              "value": {
+                "value": "@pipeline().parameters.ARQUIVO_COMPLEMENTOS",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "REVISAO_ID": {
+              "value": {
+                "value": "@pipeline().parameters.REVISAO_ID",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "JUSTIFICATIVA": {
+              "value": {
+                "value": "@pipeline().parameters.JUSTIFICATIVA",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "TENTATIVA_ID": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        },
+        "policy": {
+          "timeout": "0.01:00:00",
+          "retry": 0
+        },
+        "name": "Operar lote fiscal",
+        "dependsOn": []
+      },
+      {
+        "type": "SetVariable",
+        "typeProperties": {
+          "variableName": "resultado",
+          "value": {
+            "value": "@string(activity('Operar lote fiscal').output.result.exitValue)",
+            "type": "Expression"
+          }
+        },
+        "name": "Registrar resultado",
+        "dependsOn": [
+          {
+            "activity": "Operar lote fiscal",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      }
+    ],
+    "parameters": {
+      "MODO": {
+        "type": "String",
+        "defaultValue": "PREVIEW"
+      },
+      "PASTA_LOTE": {
+        "type": "String",
+        "defaultValue": ""
+      },
+      "CNPJ": {
+        "type": "String",
+        "defaultValue": ""
+      },
+      "COMPETENCIA": {
+        "type": "String",
+        "defaultValue": ""
+      },
+      "ARQUIVO_PREMISSAS": {
+        "type": "String",
+        "defaultValue": ""
+      },
+      "ARQUIVO_COMPLEMENTOS": {
+        "type": "String",
+        "defaultValue": ""
+      },
+      "REVISAO_ID": {
+        "type": "String",
+        "defaultValue": ""
+      },
+      "JUSTIFICATIVA": {
+        "type": "String",
+        "defaultValue": ""
+      }
+    },
+    "variables": {
+      "resultado": {
+        "type": "String"
+      }
+    }
+  }
+}

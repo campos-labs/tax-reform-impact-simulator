@@ -92,7 +92,10 @@ print(json.dumps({
 
 if PUBLICAR:
     store = SparkDeltaStore(spark)
-    receipt = publish_ingestion(result, store, files_root)
+    from tax_reform_impact_simulator.operation_guard import one_lake_writer
+    import notebookutils
+    with one_lake_writer(notebookutils.runtime.context, notebookutils.credentials.getToken):
+        receipt = publish_ingestion(result, store, files_root)
     print(json.dumps(asdict(receipt), ensure_ascii=False, indent=2))
     if receipt.status == "COMPLETED":
         display(store.published_rows("silver.service_operations").filter(

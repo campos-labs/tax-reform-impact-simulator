@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "DataPipeline",
+    "displayName": "tax_reform_simulation_pipeline"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "a6835ba1-a6c2-a291-4ccc-9556cafd6b1e"
+  }
+}
