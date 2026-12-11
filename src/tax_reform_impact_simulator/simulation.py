@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation, localcontext
 from hashlib import sha256
-from importlib.metadata import version
 from importlib.resources import files
 import json
 
@@ -13,7 +12,8 @@ from .rtc_rules import COMPONENTS, ZERO, Rule, fiscal_amount, money, price_base,
 from .simulation_input import FiscalBatch, FiscalOperation, amount
 
 
-MOTOR_VERSION = version("tax-reform-impact-simulator")
+# Versão da última implementação que alterou o cálculo e a identidade fiscal.
+MOTOR_VERSION = "0.3.0.dev2"
 CONTRACT_VERSION = 1
 LEGACY = ("pis", "cofins", "iss")
 SUPPORTED_OPERATIONS = {"100501", "100301"}
@@ -330,20 +330,32 @@ def _summary(batch, scenario, context, rows):
     }
 
 
-def simulate(batch: FiscalBatch, config: Mapping) -> Simulation:
+@dataclass(frozen=True)
+class SimulationPlan:
+    run: dict
+    scenarios: tuple[dict, ...]
+    shares: tuple[Decimal, ...]
+    rules: tuple[Rule, ...]
+
+
+def validate_assumptions(config: Mapping, competence: str, known_notes: set[str]):
+    scenarios, shares = _assumptions(config)
+    if any(scenario["operations"].keys() - known_notes for scenario in scenarios):
+        raise ValueError("Premissa de operação para NFS-e fora do lote.")
+    if any(scenario["price_policy"] == "DOCUMENT_2026" and scenario["date"].isoformat()[:7] != competence
+           for scenario in scenarios):
+        raise ValueError("A base documental de 2026 deve pertencer à competência simulada.")
+    return scenarios, shares
+
+
+def prepare_simulation(batch: FiscalBatch, config: Mapping) -> SimulationPlan:
     if batch.efd_regime not in {"1", "2", "3"}:
         raise ValueError("Regime 0110 ausente ou fora do recorte da simulação.")
     if any(op.direction not in {"REVENUE", "PURCHASE"} or op.status not in {"ACTIVE", "CANCELLED"} for op in batch.operations):
         raise ValueError("A Silver contém direção ou situação fora do contrato.")
     if any(op.direction == "REVENUE" and op.status == "ACTIVE" and op.simple_option != "1" for op in batch.operations):
         raise ValueError("O recorte exige empresa analisada no regime regular.")
-    scenarios, shares = _assumptions(config)
-    known_notes = {op.nfse_key for op in batch.operations}
-    if any(scenario["operations"].keys() - known_notes for scenario in scenarios):
-        raise ValueError("Premissa de operação para NFS-e fora do lote.")
-    if any(scenario["price_policy"] == "DOCUMENT_2026" and scenario["date"].isoformat()[:7] != batch.competence
-           for scenario in scenarios):
-        raise ValueError("A base documental de 2026 deve pertencer à competência simulada.")
+    scenarios, shares = validate_assumptions(config, batch.competence, {op.nfse_key for op in batch.operations})
     catalog, catalog_hash, rules = _catalog()
     assumptions = canonical_json({"scenarios": scenarios, "shares": shares, "source": config["source"]})
     identity = {
@@ -353,17 +365,28 @@ def simulate(batch: FiscalBatch, config: Mapping) -> Simulation:
     run_id = sha256(canonical_json(identity).encode()).hexdigest()
     run = identity | {"simulation_run_id": run_id, "company_cnpj": batch.company_cnpj,
                       "competence": batch.competence, "efd_regime": batch.efd_regime, "catalog_version": catalog}
+    return SimulationPlan(run, scenarios, shares, rules)
+
+
+def simulate(batch: FiscalBatch, config: Mapping) -> Simulation:
+    return calculate_simulation(batch, prepare_simulation(batch, config))
+
+
+def calculate_simulation(batch: FiscalBatch, plan: SimulationPlan) -> Simulation:
+    if (plan.run["batch_id"], plan.run["batch_fingerprint"]) != (batch.batch_id, batch.batch_fingerprint):
+        raise ValueError("O plano pertence a outro lote fiscal.")
     details, summaries, traces = [], [], []
     with localcontext() as context:
         context.prec = 48
-        for scenario in scenarios:
-            for share in shares:
-                key = {"simulation_run_id": run_id, "scenario_year": scenario["date"].year, "simple_share": share}
+        for scenario in plan.scenarios:
+            for share in plan.shares:
+                key = {"simulation_run_id": plan.run["simulation_run_id"], "scenario_year": scenario["date"].year,
+                       "simple_share": share}
                 case_rows = []
                 for op in sorted(batch.operations, key=lambda operation: operation.nfse_key):
-                    detail, trace = _operation_details(op, scenario, share, rules, key, batch.competence)
+                    detail, trace = _operation_details(op, scenario, share, plan.rules, key, batch.competence)
                     case_rows.extend(detail)
                     traces.append(trace)
                 details.extend(case_rows)
                 summaries.append(_summary(batch, scenario, key, case_rows))
-    return Simulation(run, tuple(details), tuple(summaries), tuple(traces))
+    return Simulation(plan.run, tuple(details), tuple(summaries), tuple(traces))
