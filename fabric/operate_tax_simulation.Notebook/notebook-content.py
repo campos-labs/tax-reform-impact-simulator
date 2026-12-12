@@ -32,6 +32,9 @@ CNPJ = ""
 COMPETENCIA = ""
 ARQUIVO_PREMISSAS = ""
 ARQUIVO_COMPLEMENTOS = ""
+SIMULACAO_ID = ""
+ARQUIVO_PONTE = ""
+ARQUIVO_CAIXA = ""
 REVISAO_ID = ""
 JUSTIFICATIVA = ""
 TENTATIVA_ID = ""
@@ -44,21 +47,25 @@ from functools import partial
 from pathlib import Path
 
 import notebookutils
+from tax_reform_impact_simulator.analytical_operation import run_analysis
 from tax_reform_impact_simulator.fiscal_operation import run_operation
 from tax_reform_impact_simulator.operation_guard import one_lake_writer
 
 context = notebookutils.runtime.context
 if not context.get("defaultLakehouseId"):
     raise ValueError("Anexe o Lakehouse padrão com schemas antes de executar.")
-if not PASTA_LOTE or not CNPJ or not COMPETENCIA or not ARQUIVO_PREMISSAS:
-    raise ValueError("Informe pasta do lote, CNPJ, competência e arquivo de premissas.")
-result = run_operation(Path("/lakehouse/default/Files"), spark,
-    partial(one_lake_writer, context, notebookutils.credentials.getToken),
-    mode=MODO, folder=PASTA_LOTE, company=CNPJ, competence=COMPETENCIA,
-    assumptions_path=ARQUIVO_PREMISSAS, suppliers_path=ARQUIVO_COMPLEMENTOS,
-    review_id=REVISAO_ID, attempt_id=TENTATIVA_ID, reason=JUSTIFICATIVA,
-    actor=context.get("userName") or context.get("userId") or "",
-)
+files = Path("/lakehouse/default/Files")
+lock = partial(one_lake_writer, context, notebookutils.credentials.getToken)
+parameters = dict(mode=MODO, review_id=REVISAO_ID, attempt_id=TENTATIVA_ID, reason=JUSTIFICATIVA,
+                  actor=context.get("userName") or context.get("userId") or "")
+if MODO in {"PREVIEW_ANALYSIS", "EXECUTE_ANALYSIS"}:
+    result = run_analysis(files, spark, lock, run_id=SIMULACAO_ID, bridge_path=ARQUIVO_PONTE,
+                          cash_path=ARQUIVO_CAIXA, **parameters)
+else:
+    if not PASTA_LOTE or not CNPJ or not COMPETENCIA or not ARQUIVO_PREMISSAS:
+        raise ValueError("Informe pasta do lote, CNPJ, competência e arquivo de premissas.")
+    result = run_operation(files, spark, lock, folder=PASTA_LOTE, company=CNPJ, competence=COMPETENCIA,
+                           assumptions_path=ARQUIVO_PREMISSAS, suppliers_path=ARQUIVO_COMPLEMENTOS, **parameters)
 print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
