@@ -1,0 +1,4 @@
+scenario_year,simple_share,component,opening_credit,deferred_credit,credit_basis,iss_payable,source
+2033,0,cbs,200,500,POTENTIAL,,Hipótese sintética com postergação parcial
+2033,0,ibs_state,0,0,POTENTIAL,,Hipótese sintética de uso imediato
+2033,0,ibs_municipal,0,0,POTENTIAL,,Hipótese sintética de uso imediato

@@ -1,0 +1,6 @@
+scenario_year,simple_share,bridge_group,composition,baseline,projected,baseline_credit,credit_basis,source
+2033,0,REVENUE,GROSS,150000,168672,,,Receita sintética com RTC projetada
+2033,0,DEDUCTIONS,NET,18000,0,,,Deduções sintéticas sem RTC
+2033,0,COSTS,GROSS,60000,69504,3000,POTENTIAL,Compras sintéticas com crédito sob hipótese
+2033,0,PAYROLL,NET,12500,12500,,,Folha sintética
+2033,0,EXPENSES,NET,7500,7500,,,Outras despesas sintéticas
