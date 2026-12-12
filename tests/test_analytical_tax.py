@@ -118,6 +118,15 @@ def test_outside_scope_is_conservative_but_missing_legacy_does_not_hide_rtc(fisc
     assert result["rtc_debit"] is result["rtc_net_potential"] is None
 
 
+def test_balanced_transfer_between_components_is_not_a_valid_total(fiscal_simulation):
+    summary, rows, trace = _case(fiscal_simulation, 2033)
+    support = {row["component"]: row for row in rows if row["nfse_key"] == SUPPORT}
+    support["cbs"]["debit"] -= D("10")
+    support["ibs_state"]["debit"] += D("10")
+    with pytest.raises(ValueError, match="Débito divergente"):
+        tax_indicators(summary, rows, trace)
+
+
 def test_unknown_supplier_treatment_only_blocks_net(fiscal_batch, fiscal_config):
     del fiscal_config["scenarios"][2]["suppliers"]
     result = tax_indicators(*_case(simulate(fiscal_batch, fiscal_config)))

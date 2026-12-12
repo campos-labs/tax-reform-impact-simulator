@@ -5,7 +5,7 @@ from decimal import Decimal, localcontext
 import json
 from operator import itemgetter
 
-from .rtc_rules import COMPONENTS, ZERO, money
+from .rtc_rules import COMPONENTS, ZERO, fiscal_amount, money
 from .simulation import LEGACY, SIMPLES_OUTSIDE_TEST, canonical_json
 from .simulation_delta import MONEY
 
@@ -93,6 +93,16 @@ def _check_component(row, source, assumptions):
         return
     if not all(source[k] for k in ("service_code", "nbs", "cindop", "classification", "rule_source")):
         raise ValueError("Base RTC sem rastreabilidade da classificação.")
+    # Uma troca de valores entre CBS e IBS pode preservar o total e alterar o caixa.
+    rate = row["effective_rate"]
+    if not isinstance(rate, Decimal) or not rate.is_finite():
+        raise ValueError("Alíquota efetiva indisponível para conciliação.")
+    if not purchase and row["debit"] != fiscal_amount(row["base"], rate)[2]:
+        raise ValueError("Débito divergente da base e alíquota publicadas.")
+    if purchase and row["regular_credit_potential"] is not None and (
+        row["regular_base"] is None or row["regular_credit_potential"] != fiscal_amount(row["regular_base"], rate)[2]
+    ):
+        raise ValueError("Crédito divergente da base regular e alíquota publicadas.")
     if purchase:
         _check_credit(row, assumptions)
     elif any(row[k] is not None for k in _CREDITS) or mode != "REGULAR" or reason:

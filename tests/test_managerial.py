@@ -114,6 +114,23 @@ def test_case_scope_and_incomplete_credit(fiscal_simulation):
         assert cash["TOTAL"]["total_payment_need"] is None
 
 
+def test_proven_cbs_does_not_depend_on_ibs(fiscal_batch, fiscal_config):
+    purchase = next(op for op in fiscal_batch.operations
+                    if op.direction == "PURCHASE" and op.simple_option == "1")
+    fiscal_config["scenarios"][0].update(test_relief=False, operations={purchase.nfse_key: {
+        "appropriation": {"cbs": "100"}, "appropriation_source": "Liquidação sintética",
+    }})
+    simulation = simulate(fiscal_batch, fiscal_config)
+    cash = CASH.replace(b"2033", b"2026").replace(b"200,500", b"0,0").replace(b"POTENTIAL", b"APPROPRIABLE")
+    _, rows = _calculate(simulation, year=2026, cash=cash, bridge=None)
+    assert rows["cbs"]["available_credit"] == 100
+    assert rows["cbs"]["payment_need"] == rows["cbs"]["debit"] - 100
+    assert rows["ibs_state"]["payment_need"] is None
+    assert rows["TOTAL"]["total_payment_need"] is None
+    with pytest.raises(ValueError, match="postergado"):
+        _calculate(simulation, year=2026, cash=cash.replace(b"cbs,0,0", b"cbs,0,101"), bridge=None)
+
+
 def test_immediate_deferred_and_surplus_are_separate(fiscal_simulation):
     _, immediate = _calculate(fiscal_simulation, cash=CASH.replace(b"200,500", b"200,0"))
     _, deferred = _calculate(fiscal_simulation)

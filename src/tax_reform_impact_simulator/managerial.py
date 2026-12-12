@@ -116,11 +116,13 @@ def _debit(summary, rows):
     return _total(r["debit"] for r in rows if r["direction"] == "REVENUE")
 
 
-def _credit(summary, rows, basis):
-    # Só usar créditos com cobertura completa na base escolhida.
-    if basis == "POTENTIAL" and summary["rtc_net_potential"] is not None:
+def _credit(summary, rows, basis, *, by_component=False):
+    # No caixa um componente comprovado independe das lacunas dos demais.
+    # O débito integral continua exigindo cobertura do lote.
+    scoped = by_component and summary.get("rtc_debit") is not None
+    if basis == "POTENTIAL" and (scoped or summary["rtc_net_potential"] is not None):
         field = "credit_potential"
-    elif basis == "APPROPRIABLE" and summary["rtc_net"] is not None:
+    elif basis == "APPROPRIABLE" and (scoped or summary["rtc_net"] is not None):
         field = "credit_appropriable"
     else:
         return None
@@ -201,7 +203,7 @@ def _rtc_cash(row, entry, summary, active):
     debit = _debit(summary, rows)
     opening, deferred = entry.get("opening_credit"), entry.get("deferred_credit")
     basis = entry.get("credit_basis")
-    credit = _credit(summary, rows, basis)
+    credit = _credit(summary, rows, basis, by_component=True)
     row.update(cash_basis="RTC", cash_source=entry.get("source"), cash_credit_basis=basis,
                debit=debit, opening_credit=opening, deferred_credit=deferred)
     if None not in (credit, deferred):
