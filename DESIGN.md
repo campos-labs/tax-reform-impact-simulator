@@ -70,6 +70,14 @@ Preservar os contratos úteis da POC: `simulation_runs`, `simulation_detail`, `s
 
 **Identificadores:** armazenar como texto. A normalização de CNPJ preserva letras e aplica validação compatível com a fonte; não deve remover caracteres para manter apenas dígitos.
 
+### Projeções para consumo analítico
+
+* **Origem e grão.** O Pipeline lê um lote e uma simulação concluídos. PySpark reconcilia a matriz de cenários, os documentos e as origens entre Silver e Gold. A projeção de cada execução é imutável. A chave `scenario_key` combina execução, ano e fração monetária em milionésimos. Filtra componentes e complementos em uma direção. Os valores do documento ativo aparecem uma vez por cenário.
+* **Cobertura.** O saldo potencial exige débitos e créditos potenciais completos no recorte. A ausência de comprovação para apropriação mantém a restrição de `rtc_net`. A ponte parte de grupos econômicos revisados e desconta efeitos já embutidos uma única vez. O caixa considera saldos e defasagens por componente e não compensa tributos entre si.
+* **Versão.** A assinatura de conferência protege os bytes e a projeção revisada. A versão gerencial identifica execução, hash do resultado fiscal, versão da lógica analítica e complementos normalizados. Mudanças gerenciais preservam a Gold fiscal. Diagnósticos e arquivos revisados ficam no OneLake.
+* **Publicação.** Sob a mesma trava dos escritores fiscais, publicar componentes e cenários reconciliados de simulações concluídas e depois ponte e caixa juntos em um único commit Delta. A versão só existe para consumo gerencial quando presente em `gold.impact_management`. Uma interrupção pode deixar projeções fiscais reutilizáveis. Não há transação entre tabelas. Antes do consumo, verificar integridade entre tabelas e validar o enquadramento do modelo com consultas.
+* **Consumo.** Manter moeda decimal fixa e percentuais escalados. Exigir seleção única de cenário e, para gestão, de versão. Calcular variações contra a base identificada e positiva. Preservar nulos e motivos de cobertura. As sensibilidades fiscais são cenários materializados.
+
 ## 🔌 Serviços de Aplicação e Integrações
 
 ### Responsabilidades técnicas

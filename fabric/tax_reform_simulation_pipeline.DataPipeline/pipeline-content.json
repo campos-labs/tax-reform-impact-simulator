@@ -70,6 +70,27 @@
                 "type": "Expression"
               },
               "type": "string"
+            },
+            "SIMULACAO_ID": {
+              "value": {
+                "value": "@pipeline().parameters.SIMULACAO_ID",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "ARQUIVO_PONTE": {
+              "value": {
+                "value": "@pipeline().parameters.ARQUIVO_PONTE",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "ARQUIVO_CAIXA": {
+              "value": {
+                "value": "@pipeline().parameters.ARQUIVO_CAIXA",
+                "type": "Expression"
+              },
+              "type": "string"
             }
           }
         },
@@ -130,6 +151,18 @@
         "defaultValue": ""
       },
       "JUSTIFICATIVA": {
+        "type": "String",
+        "defaultValue": ""
+      },
+      "SIMULACAO_ID": {
+        "type": "String",
+        "defaultValue": ""
+      },
+      "ARQUIVO_PONTE": {
+        "type": "String",
+        "defaultValue": ""
+      },
+      "ARQUIVO_CAIXA": {
         "type": "String",
         "defaultValue": ""
       }

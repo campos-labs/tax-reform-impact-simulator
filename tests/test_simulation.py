@@ -6,8 +6,6 @@ from pathlib import Path
 
 import pytest
 
-from tax_reform_impact_simulator.fabric_delta import ingestion_rows
-from tax_reform_impact_simulator.normalization import ingest_fiscal_batch
 from tax_reform_impact_simulator.rtc_rules import fiscal_amount, price_base
 from tax_reform_impact_simulator.simulation import simulate
 from tax_reform_impact_simulator.simulation_delta import DETAIL, RUNS, publish_simulation
@@ -15,7 +13,6 @@ from tax_reform_impact_simulator.simulation_input import load_batch
 
 
 DATA = Path(__file__).resolve().parents[1] / "examples" / "data"
-COMPANY = "99999999000191"
 SUPPORT = "35503082299999999000191000000000100226011234567894"
 SIMPLES = "35503082244444444000191000000000200226011234567892"
 CONSULTING = "35503082233333333000191000000000200126011234567899"
@@ -24,46 +21,9 @@ D = Decimal
 ORACLE = json.loads((Path(__file__).parent / "fixtures/rtc_oracle.json").read_text(encoding="utf-8"), parse_float=D)
 
 
-class Frame:
-    def __init__(self, rows):
-        self.rows = rows
-
-    def where(self, condition):
-        clauses = [clause.split(" = ") for clause in condition.split(" AND ")]
-        return Frame([row for row in self.rows if all(row[name] == value.strip("'") for name, value in clauses)])
-
-    def collect(self):
-        return [SparkRow(row) for row in self.rows]
-
-
-class SparkRow(dict):
-    def asDict(self):
-        return dict(self)
-
-
-class Tables(dict):
-    def table(self, name):
-        return Frame(self[name])
-
-
 @pytest.fixture
-def published(fiscal_inputs):
-    parsed = ingest_fiscal_batch(
-        *fiscal_inputs,
-        company_cnpj=COMPANY, competence="2026-01",
-    )
-    assert parsed.batch_id == BASE_BATCH
-    tables = Tables(ingestion_rows(parsed))
-    tables["bronze.ingestion_batches"] = [
-        {"batch_id": BASE_BATCH, "company_cnpj": COMPANY, "competence": "2026-01",
-         "result_sha256": "a" * 64, "status": "COMPLETED"}
-    ]
-    return tables
-
-
-@pytest.fixture
-def config():
-    return json.loads((DATA / "scenarios_v1.json").read_text(encoding="utf-8"))
+def config(fiscal_config):
+    return fiscal_config
 
 
 def test_load_only_completed(published):

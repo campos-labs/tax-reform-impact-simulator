@@ -66,6 +66,12 @@ O núcleo usa um `batch_id` concluído e uma configuração explícita de 2026, 
 
 Use as [premissas sintéticas](examples/data/scenarios_v1.json) no Notebook de simulação. O [guia do Fabric](fabric/README.md#simulação-tributária) descreve as políticas de base, o registro de execução e a consulta aos resultados.
 
+## Análise de impacto
+
+Selecione uma simulação concluída e confira os [complementos sintéticos](examples/data/management) pelo mesmo [Pipeline](fabric/README.md#análise-de-impacto). O modo `PREVIEW_ANALYSIS` mostra saldos potenciais, resultado operacional e caixa por cenário. `EXECUTE_ANALYSIS` publica a versão conferida sem recalcular impostos.
+
+Na massa de referência, em 2033 com 0% da base elegível no Simples, R$ 36.897 de débitos menos R$ 15.204 de créditos potenciais resultam em R$ 21.693 sob hipótese. O saldo com apropriação comprovada (`rtc_net`) continua indisponível. Com os CSVs do exemplo, o resultado operacional aumenta R$ 2.475 e a necessidade tributária de caixa é de R$ 21.993. São estimativas distintas para a mesma competência.
+
 ## Exemplo de referência
 
 [Notebook da POC](examples/poc_fabric_tax_simulation.ipynb) com massa sintética e catálogos da [pesquisa original](https://github.com/campos-labs/project-hub/tree/6c301455fce7a182a044ea5f44bba88e8f6731c2/docs/rfcs/002-tax-reform-impact-simulator/research). XMLs, TXT e CSVs preservam os bytes da origem; o manifesto corrige o checksum de um XML com LF final.

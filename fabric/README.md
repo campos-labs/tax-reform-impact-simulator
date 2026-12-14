@@ -81,3 +81,73 @@ ORDER BY s.scenario_year, s.simple_share;
 ```
 
 [Conexão Git](https://learn.microsoft.com/en-us/fabric/cicd/git-integration/git-get-started) · [Environment](https://learn.microsoft.com/en-us/fabric/data-engineering/environment-git-and-deployment-pipeline) · [Lakehouse](https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-git-deployment-pipelines).
+
+## Análise de impacto
+
+1. No mesmo Pipeline, informe `MODO=PREVIEW_ANALYSIS` e `SIMULACAO_ID` de uma execução fiscal concluída. Envie os [complementos](#complementos-gerenciais) a `Files` e informe os caminhos relativos em `ARQUIVO_PONTE` e `ARQUIVO_CAIXA`. Ambos são opcionais. A omissão pode deixar resultados gerenciais indisponíveis.
+2. Confira o retorno de **Registrar resultado** e o arquivo `Files/fiscal_operation/analytics/reviews/<review_id>/review.json` quando o estado for `READY`. Confira as fontes, os cenários, os componentes de caixa e os grupos da ponte. Em caso de `REJECTED`, consulte `diagnostics_path`. Um cenário parcial pode ser publicado com suas limitações.
+3. Repita os parâmetros com `MODO=EXECUTE_ANALYSIS`, `REVISAO_ID` e `JUSTIFICATIVA`. Mudanças nos arquivos, caminhos, versão do pacote ou dados revisados exigem outra conferência. Uma nova revisão com premissas equivalentes, inclusive `0.50` e `0.5`, reutiliza a versão (`analytical_reused`). Uma alteração econômica gera outro `analytical_version_id` para a mesma execução.
+4. Em `BUSY`, aguarde a liberação da trava. Em falha técnica, confira o diagnóstico em `Files/fiscal_operation/analytics/attempts/<attempt_id>` e repita a execução conferida. O escritor compara as projeções já gravadas antes de reutilizá-las. Nunca apague resultados para repetir uma execução.
+5. Confira a versão concluída no endpoint SQL. Se as novas tabelas ainda não estiverem visíveis, aguarde a sincronização de metadados. Verifique também os valores consultados após atualizar o modelo.
+
+```sql
+DECLARE @version varchar(64) = '<analytical_version_id>';
+WITH management AS (
+    SELECT scenario_key, MAX(baseline_result) AS baseline_result,
+           MAX(projected_result) AS projected_result, MAX(result_change) AS result_change,
+           MAX(total_payment_need) AS total_payment_need
+    FROM gold.impact_management
+    WHERE analytical_version_id = @version
+    GROUP BY scenario_key
+    HAVING COUNT(*) = 13 AND COUNT(DISTINCT bridge_group) = 6 AND COUNT(DISTINCT cash_component) = 7
+)
+SELECT s.scenario_year, s.share_ppm, s.rtc_debit, s.rtc_credit_potential_known,
+       s.rtc_net_potential, s.potential_coverage_status, s.rtc_net, s.coverage_status,
+       m.baseline_result, m.projected_result, m.result_change, m.total_payment_need
+FROM gold.impact_scenarios AS s
+JOIN management AS m ON m.scenario_key = s.scenario_key
+ORDER BY s.scenario_year, s.share_ppm;
+```
+
+Use `gold.impact_scenarios` como lado único de `scenario_key` para filtrar `gold.impact_components` e `gold.impact_management`. Não junte as duas tabelas de detalhe diretamente. No consumo gerencial valide também a presença da versão no cenário. Não agregue carteiras repetidas entre cenários ou versões.
+
+* Para cargas bruta, líquida potencial e líquida apropriável use respectivamente `rtc_debit`, `rtc_net_potential` e `rtc_net`, identificando o denominador positivo (`active_revenue` ou `rtc_revenue_base`). Consulte `potential_coverage_reasons` e `coverage_reasons_json`. Parcelas conhecidas isoladas não suprem lacunas.
+* Para detalhar por serviço e classificação, some `document_value` e `document_base` na linha CBS de cada documento ativo. `component_base` se repete entre tributos. Respeite direção e status. Use `nfse_key`, hashes e `efd_record_id` para rastrear a operação.
+* Divida `share_ppm` e `regular_ppm` por um milhão para obter frações. Nas alíquotas `nominal_rate_scaled` e `effective_rate_scaled`, a mesma divisão recupera a unidade original. Preserve moeda decimal fixa. Calcule variação relativa somente com `result_change_base` disponível.
+
+## Complementos gerenciais
+
+Use os CSVs opcionais de [ponte](../examples/data/management/bridge.csv) e [caixa](../examples/data/management/cash.csv) em UTF-8, com vírgula como separador e cabeçalhos na ordem dos exemplos. Identifique a origem em `source` e informe cada grupo ou componente uma vez por `scenario_year` e `simple_share`. A fração vai de 0 a 1 com precisão de até seis casas decimais. O cenário deve existir na execução fiscal.
+
+Informe valores em reais, sem sinal ou separador de milhar, com ponto decimal e precisão de centavos. Use zero explícito quando aplicável. Campos vazios preservam lacunas. A projeção verifica valores e agregados até R$ 922.337.203.685.477,58 em módulo.
+
+Em `gold.impact_management`, filtre uma única `version_scenario_key` antes de totalizar. As seis linhas da ponte usam `bridge_group` e as sete de caixa usam `cash_component`. Consulte `bridge_reason` e `cash_reason` para identificar dados insuficientes.
+
+### Ponte de resultado
+
+Informe totais revisados da mesma competência em `baseline` (legado) e `projected` (cenário). Esses totais substituem a soma dos documentos. Revise a separação dos grupos na origem, pois o arquivo agregado não identifica lançamentos individuais repetidos entre grupos.
+
+| `bridge_group` | Composição e ajuste |
+|---|---|
+| `REVENUE` | Em `GROSS`, deduzir uma vez o débito RTC da receita projetada. Em `NET`, o débito é apenas informativo em `rtc_debit_info`. |
+| `DEDUCTIONS` | `NET`, incluindo deduções econômicas do legado e excluindo efeitos já tratados. O valor a recolher da EFD não alimenta este grupo. |
+| `COSTS` | Em `GROSS`, descontar `baseline_credit` do custo legado e o crédito fiscal da base escolhida do custo projetado. Em `NET`, deixar `baseline_credit` e `credit_basis` vazios. |
+| `PAYROLL`, `EXPENSES` | `NET`, folha e outras despesas em grupos separados. |
+
+Somente custos brutos e componentes RTC do caixa aceitam `credit_basis`. Use `POTENTIAL` para hipótese com cobertura completa ou `APPROPRIABLE` para apropriação comprovada. A ponte exige cobertura do conjunto para a base escolhida. O caixa verifica o crédito por componente, preservando parcelas comprovadas mesmo quando outro tributo tem informação insuficiente. A escolha preserva o regime, o recolhimento e a elegibilidade da simulação. Em 2026, com dispensa assumida ou pendente de confirmação, informe totais `NET` para a ponte.
+
+A linha `RESULT` subtrai da receita líquida os quatro demais grupos líquidos. Cada lado requer os cinco grupos completos. Na compra sintética dos [testes](../tests/test_managerial.py), o bruto sobe de R$ 120 para R$ 127 e o crédito passa de zero para R$ 27. O desembolso inicial cresce R$ 7 e o custo econômico cai R$ 20, para R$ 100.
+
+### Caixa tributário da competência
+
+Para `cbs`, `ibs_state` e `ibs_municipal`, informe `opening_credit` (saldo credor inicial) e `deferred_credit` (valor do crédito do período a liberar depois do fechamento). Calcule separadamente por componente.
+
+1. O crédito disponível é o crédito da base escolhida menos o postergado.
+2. O crédito usado é o menor entre o débito exigível e a soma do saldo inicial com o disponível.
+3. A necessidade é o débito exigível menos o usado. O saldo final é a soma do inicial com o disponível menos o usado. Transporte o postergado separadamente do saldo final.
+
+Em 2026, `test_relief=true` zera apenas a necessidade RTC, `false` aplica o cálculo e a ausência da condição mantém a necessidade RTC indeterminada. PIS e Cofins usam o valor a recolher já apurado na EFD em 2026, sem novo desconto de créditos. Para `iss` em 2026 e 2029, informe somente `iss_payable` e a origem, além da chave. O ISS observado não comprova pagamento. A linha `TOTAL` exige a necessidade de todos os componentes, sem compensação cruzada.
+
+### Conferência e comparação
+
+Em 2033 com fração zero, os exemplos produzem resultado de R$ 55.000 na base e R$ 57.475 no cenário. A variação monetária é projetado menos base, R$ 2.475. Calcule o percentual por `result_change / result_change_base`, equivalente a 4,5%. O denominador só existe com os dois resultados disponíveis e base positiva. Aplique o mesmo critério ao comparar cenários de caixa com cobertura completa. Em 2033, o caixa estimado soma R$ 21.993 após descontar R$ 200 de saldo inicial e postergar R$ 500 de crédito da CBS sobre os R$ 21.693 de saldo potencial.
