@@ -197,3 +197,11 @@ tax-reform-impact-simulator/
 * [Plataforma CBS e calculadora oficial](https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/manuais/reforma-tributaria-do-consumo/manual-plataforma-cbs-21-maio-2026-07h40.pdf): referência externa conforme a cobertura e versão disponíveis.
 * [Direct Lake](https://learn.microsoft.com/en-us/fabric/fundamentals/direct-lake-overview), [SQL Analytics Endpoint](https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-sql-analytics-endpoint) e [segurança](https://learn.microsoft.com/en-us/fabric/security/permission-model).
 * [Definições Git do Fabric](https://learn.microsoft.com/en-us/fabric/cicd/git-integration/source-code-format) e [limites do PBIX](https://learn.microsoft.com/en-us/power-bi/create-reports/service-export-to-pbix).
+
+### Publicação para o Power BI
+
+A liberação gerencial é a última escrita, em `gold.bi_publications`. Cada linha representa uma versão conferida de uma simulação e empresa. Cenários e componentes fiscais são compartilhados entre versões. A cobertura fiscal parcial admite publicação técnica. O catálogo não transforma escritas Delta independentes em transação única.
+
+O modelo Direct Lake on SQL usa dois caminhos unidirecionais. Cenários filtram componentes e movimentos gerenciais. Publicações filtram movimentos gerenciais pela versão. Uma única função de segurança restringe publicações por empresa e cenários pelas execuções liberadas dessa empresa. A seleção de versão vem do catálogo. Medidas gerenciais exigem uma combinação íntegra, incluindo os seis grupos da ponte e sete linhas de caixa. O saldo fiscal independe dos eixos gerenciais.
+
+O escritor mantém a trava no Notebook até o fim da conferência DAX. A API de refresh transacional permite aguardar e validar dentro da mesma seção protegida. Uma atividade separada abriria uma janela para publicações manuais. A disponibilidade do BI tem estado próprio e pode ser verificada novamente sem cálculo fiscal. A implantação exige homologação com consumidor restrito conforme o [guia](fabric/README.md#power-bi).
