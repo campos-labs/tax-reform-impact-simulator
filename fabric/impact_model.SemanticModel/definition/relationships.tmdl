@@ -1,0 +1,12 @@
+relationship fromManagementToScenarios
+	fromColumn: Management.scenario_key
+	toColumn: Scenarios.scenario_key
+
+relationship fromComponentsToScenarios
+	fromColumn: Components.scenario_key
+	toColumn: Scenarios.scenario_key
+
+relationship fromManagementToPublications
+	fromColumn: Management.analytical_version_id
+	toColumn: Publications.analytical_version_id
+

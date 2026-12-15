@@ -1,0 +1,9 @@
+role Gestor
+	modelPermission: read
+
+	tablePermission Publications = FALSE()
+
+	tablePermission Scenarios =
+			NOT ISBLANK('Scenarios'[scenario_key]) &&
+			CONTAINS('Publications', 'Publications'[simulation_run_id], 'Scenarios'[simulation_run_id], 'Publications'[company_cnpj], 'Scenarios'[company_cnpj])
+

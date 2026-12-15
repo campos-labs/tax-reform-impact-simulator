@@ -1,0 +1,44 @@
+table Publications
+
+	column simulation_run_id
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: simulation_run_id
+
+	column analytical_version_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: analytical_version_id
+
+	column company_cnpj
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: company_cnpj
+
+	column scenario_count
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: scenario_count
+
+	column component_count
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: component_count
+
+	column management_count
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: management_count
+
+	partition Publications = entity
+		mode: directLake
+		source
+			entityName: bi_publications
+			schemaName: gold
+			expressionSource: Source
+
