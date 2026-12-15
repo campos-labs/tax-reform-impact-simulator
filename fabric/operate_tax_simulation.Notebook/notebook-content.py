@@ -33,6 +33,7 @@ COMPETENCIA = ""
 ARQUIVO_PREMISSAS = ""
 ARQUIVO_COMPLEMENTOS = ""
 SIMULACAO_ID = ""
+VERSAO_ANALITICA_ID = ""
 ARQUIVO_PONTE = ""
 ARQUIVO_CAIXA = ""
 REVISAO_ID = ""
@@ -58,9 +59,10 @@ files = Path("/lakehouse/default/Files")
 lock = partial(one_lake_writer, context, notebookutils.credentials.getToken)
 parameters = dict(mode=MODO, review_id=REVISAO_ID, attempt_id=TENTATIVA_ID, reason=JUSTIFICATIVA,
                   actor=context.get("userName") or context.get("userId") or "")
-if MODO in {"PREVIEW_ANALYSIS", "EXECUTE_ANALYSIS"}:
+if MODO in {"PREVIEW_ANALYSIS", "EXECUTE_ANALYSIS", "REFRESH_BI"}:
     result = run_analysis(files, spark, lock, run_id=SIMULACAO_ID, bridge_path=ARQUIVO_PONTE,
-                          cash_path=ARQUIVO_CAIXA, **parameters)
+                          cash_path=ARQUIVO_CAIXA, version_id=VERSAO_ANALITICA_ID,
+                          bi_context=(context, notebookutils.credentials.getToken), **parameters)
 else:
     if not PASTA_LOTE or not CNPJ or not COMPETENCIA or not ARQUIVO_PREMISSAS:
         raise ValueError("Informe pasta do lote, CNPJ, competência e arquivo de premissas.")

@@ -1,0 +1,6 @@
+-- 40 combinações. Preservar BLANK e fechar o valor original pelo residual.
+EVALUATE
+VAR __Valores = UNION(ROW("amount",CURRENCY(10000)),ROW("amount",CURRENCY(-2475)),ROW("amount",CURRENCY(0.01)),ROW("amount",CURRENCY(-0.01)),ROW("amount",CURRENCY(10.01)),ROW("amount",CURRENCY(-10.01)),ROW("amount",BLANK()),ROW("amount",CURRENCY(0)))
+VAR __Combinacoes = CROSSJOIN(__Valores,SELECTCOLUMNS({0,25,50,75,100},"pct",[Value]))
+VAR __Parcelas = ADDCOLUMNS(__Combinacoes,"passed",IF(NOT ISBLANK([amount]),ROUND([amount]*[pct]/100,2)))
+RETURN ADDCOLUMNS(__Parcelas,"absorbed",IF(NOT ISBLANK([amount]),[amount]-[passed]))
