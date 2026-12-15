@@ -1,0 +1,13 @@
+table Repasse
+
+	column Percentual
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: [Value]
+
+		annotation ParameterMetadata = {"version": 0}
+
+	partition Repasse = calculated
+		mode: import
+		source = GENERATESERIES(0,100,1)
+

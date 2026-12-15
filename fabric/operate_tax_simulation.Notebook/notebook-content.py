@@ -41,6 +41,13 @@ JUSTIFICATIVA = ""
 TENTATIVA_ID = ""
 
 
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
 # CELL ********************
 
 import json
@@ -71,8 +78,22 @@ else:
 print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
 # CELL ********************
 
 if context.get("isForPipeline"):
     notebookutils.notebook.exit(json.dumps(result, ensure_ascii=False))
 
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
