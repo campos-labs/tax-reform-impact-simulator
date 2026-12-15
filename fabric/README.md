@@ -151,3 +151,36 @@ Em 2026, `test_relief=true` zera apenas a necessidade RTC, `false` aplica o cál
 ### Conferência e comparação
 
 Em 2033 com fração zero, os exemplos produzem resultado de R$ 55.000 na base e R$ 57.475 no cenário. A variação monetária é projetado menos base, R$ 2.475. Calcule o percentual por `result_change / result_change_base`, equivalente a 4,5%. O denominador só existe com os dois resultados disponíveis e base positiva. Aplique o mesmo critério ao comparar cenários de caixa com cobertura completa. Em 2033, o caixa estimado soma R$ 21.993 após descontar R$ 200 de saldo inicial e postergar R$ 500 de crédito da CBS sobre os R$ 21.693 de saldo potencial.
+
+## Power BI
+
+O modelo `impact_model` e o relatório `impact_report` atendem ao mesmo workspace do Notebook. O relatório tem cinco abas. Selecione empresa, competência, simulação, ano, fração do Simples em partes por milhão e versão gerencial. A fração 500.000 equivale a 50%. Compare versões na tabela e escolha uma só para os cartões. Campo vazio pode sinalizar cobertura insuficiente ou seleção ambígua. Confira as limitações na abertura por tributo e em Evidências.
+
+O saldo potencial é uma hipótese. O saldo apropriável exige evidência. Débito e crédito conhecidos podem ser parciais. Carga potencial divide saldo potencial pela receita ativa. Margem divide resultado projetado pela receita projetada após deduções. O impacto econômico inverte o sinal da variação do resultado, portanto benefício tem sinal negativo. O repasse aplica o percentual inteiro ao impacto, arredonda em centavos e atribui o residual à absorção. A sensibilidade mantém as premissas fiscais.
+
+### Operação e recuperação
+
+1. Em desenvolvimento, execute primeiro `PREVIEW_ANALYSIS` e confirme a revisão com `EXECUTE_ANALYSIS`. O refresh só começa depois de publicar a análise e conferir o manifesto, o conjunto cenário/documento/tributo, a origem e as combinações da ponte e do caixa. Uma versão nova entra no catálogo por append. Repetições conferem a publicação existente.
+2. Na primeira implantação, aguarde a sincronização SQL das quatro tabelas físicas, inclusive `gold.bi_publications`. Se necessário, atualize os metadados do endpoint. Implante o modelo e faça o primeiro enquadramento. Confira `EVALUATE TABLETRAITS()` para as quatro origens do Lakehouse, sem fallback. A tabela de parâmetros Repasse é calculada localmente.
+3. Verifique `status`, `bi_status`, `bi_stage` e `bi_refresh_id` em Registrar resultado. Sucesso do Pipeline ou da Gold sozinho é insuficiente. Apenas `AVAILABLE` confirma a atualização e a conferência de origem e contagens da versão solicitada. O operador precisa poder consultar e atualizar o modelo.
+4. Após falha em RELEASE, corrija o motivo e repita a execução confirmada. Para uma versão liberada, use `MODO=REFRESH_BI`, `SIMULACAO_ID`, `VERSAO_ANALITICA_ID` e `JUSTIFICATIVA`. Esse caminho lê novamente as projeções e o catálogo, sem CSV ou recálculo. Em timeout confira primeiro o histórico do modelo, pois uma requisição aceita pode continuar. Erro DAX após refresh exige investigação e nova conferência. Não há reversão automática do enquadramento já concluído.
+5. No portal, em Configurações do modelo → Atualização, desative [Keep your Direct Lake data up to date](https://learn.microsoft.com/en-us/fabric/fundamentals/direct-lake-how-it-works). Confira após reimplantar. Evite atualizações paralelas externas ao fluxo. A trava não controla uma chamada independente ao serviço.
+
+### Segurança e reimplantação
+
+**Não compartilhar antes da homologação.** O papel Gestor vem fechado com `FALSE()`. Na implantação autorizada, substitua somente esse predicado de Publications por uma lista explícita de pares de identidade e empresa, por exemplo `USEROBJECTID() = "<id autorizado>" && 'Publications'[company_cnpj] = "<empresa>"`. Mantenha a regra de Scenarios no mesmo papel. Confira o resultado após qualquer sincronização do Git. Não conceda papéis adicionais que ampliem a leitura.
+
+- Configure [identidade fixa](https://learn.microsoft.com/en-us/fabric/get-started/direct-lake-fixed-identity) com SSO desativado e leitura mínima das quatro tabelas. Consumidor pelo relatório ou App, sem função no workspace, Build ou acesso direto às fontes.
+- Em outro workspace de teste, confira o Lakehouse e o Environment do Notebook, o ID do Notebook no Pipeline, servidor e banco SQL em `definition/expressions.tmdl`, conexão fixa, vínculo relativo em `definition.pbir` e papéis. O Notebook procura `impact_model` no workspace atual e confronta as quatro URIs com o Lakehouse local. Use um conjunto distinguível no destino e confirme a ausência dos dados de origem.
+- Com outro usuário, teste duas empresas e uma identidade sem autorização. Verifique seletores, consultas a fatos, exportações resumidas e navegação. Confirme a negativa no SQL, OneLake e refresh. Repita com interrupções após componentes, cenários e segunda versão, inclusive durante refresh manual. Apenas versões liberadas devem ser acessíveis. Administradores podem acessar linhas físicas fora da RLS.
+- Reexecute as [consultas DAX](../tests/dax) com dados sintéticos. Compare `versoes.dax` por chave ao SQL abaixo, mantendo nulos. Em `repasse.dax` as 808 linhas devem reconciliar as parcelas ou preservar a ausência. Em `grupos.dax` a contagem permanece 13 apesar do grupo ausente.
+
+```sql
+SELECT s.scenario_key, p.analytical_version_id, MAX(s.rtc_net_potential) potencial,
+ MAX(s.rtc_net) apropriavel, MAX(m.projected_result) projetado, MAX(m.total_payment_need) caixa,
+ MAX(s.rtc_debit_known) debito, MAX(s.rtc_credit_potential_known) credito
+FROM gold.bi_publications p
+JOIN gold.impact_scenarios s ON s.simulation_run_id=p.simulation_run_id AND s.company_cnpj=p.company_cnpj
+JOIN gold.impact_management m ON m.scenario_key=s.scenario_key AND m.analytical_version_id=p.analytical_version_id
+GROUP BY s.scenario_key,p.analytical_version_id
+```

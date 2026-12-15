@@ -78,6 +78,13 @@
               },
               "type": "string"
             },
+            "VERSAO_ANALITICA_ID": {
+              "value": {
+                "value": "@pipeline().parameters.VERSAO_ANALITICA_ID",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
             "ARQUIVO_PONTE": {
               "value": {
                 "value": "@pipeline().parameters.ARQUIVO_PONTE",
@@ -155,6 +162,10 @@
         "defaultValue": ""
       },
       "SIMULACAO_ID": {
+        "type": "String",
+        "defaultValue": ""
+      },
+      "VERSAO_ANALITICA_ID": {
         "type": "String",
         "defaultValue": ""
       },

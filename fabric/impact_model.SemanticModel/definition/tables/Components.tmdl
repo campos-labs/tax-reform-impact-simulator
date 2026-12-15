@@ -1,0 +1,179 @@
+table Components
+
+	column simulation_run_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: simulation_run_id
+
+	column scenario_year
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: scenario_year
+
+	column share_ppm
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: share_ppm
+
+	column scenario_key
+		dataType: string
+		summarizeBy: none
+		sourceColumn: scenario_key
+
+	column nfse_key
+		dataType: string
+		summarizeBy: none
+		sourceColumn: nfse_key
+
+	column direction
+		dataType: string
+		summarizeBy: none
+		sourceColumn: direction
+
+	column operation_status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: operation_status
+
+	column component
+		dataType: string
+		summarizeBy: none
+		sourceColumn: component
+
+	column document_value
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: document_value
+
+	column document_base
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: document_base
+
+	column component_base
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: component_base
+
+	column nominal_rate_scaled
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: nominal_rate_scaled
+
+	column effective_rate_scaled
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: effective_rate_scaled
+
+	column regular_ppm
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: regular_ppm
+
+	column observed_value
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: observed_value
+
+	column debit
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: debit
+
+	column regular_credit_potential
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: regular_credit_potential
+
+	column credit_potential
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: credit_potential
+
+	column credit_appropriable
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: credit_appropriable
+
+	column withholding_mode
+		dataType: string
+		summarizeBy: none
+		sourceColumn: withholding_mode
+
+	column regular_base
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: regular_base
+
+	column simple_base
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: simple_base
+
+	column supplier_option
+		dataType: string
+		summarizeBy: none
+		sourceColumn: supplier_option
+
+	column reason
+		dataType: string
+		summarizeBy: none
+		sourceColumn: reason
+
+	column value_origin
+		dataType: string
+		summarizeBy: none
+		sourceColumn: value_origin
+
+	column legacy_document_projected
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: legacy_document_projected
+
+	column source_sha256
+		dataType: string
+		summarizeBy: none
+		sourceColumn: source_sha256
+
+	column event_source_sha256
+		dataType: string
+		summarizeBy: none
+		sourceColumn: event_source_sha256
+
+	column efd_record_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: efd_record_id
+
+	column service_code
+		dataType: string
+		summarizeBy: none
+		sourceColumn: service_code
+
+	column nbs
+		dataType: string
+		summarizeBy: none
+		sourceColumn: nbs
+
+	column cindop
+		dataType: string
+		summarizeBy: none
+		sourceColumn: cindop
+
+	column classification
+		dataType: string
+		summarizeBy: none
+		sourceColumn: classification
+
+	column rule_source
+		dataType: string
+		summarizeBy: none
+		sourceColumn: rule_source
+
+	partition Components = entity
+		mode: directLake
+		source
+			entityName: impact_components
+			schemaName: gold
+			expressionSource: Source
+

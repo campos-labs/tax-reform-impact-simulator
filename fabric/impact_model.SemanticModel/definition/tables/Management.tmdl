@@ -1,0 +1,204 @@
+table Management
+
+	column simulation_run_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: simulation_run_id
+
+	column scenario_year
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: scenario_year
+
+	column share_ppm
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: share_ppm
+
+	column scenario_key
+		dataType: string
+		summarizeBy: none
+		sourceColumn: scenario_key
+
+	column analytical_version_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: analytical_version_id
+
+	column analytical_version
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: analytical_version
+
+	column version_scenario_key
+		dataType: string
+		summarizeBy: none
+		sourceColumn: version_scenario_key
+
+	column bridge_group
+		dataType: string
+		summarizeBy: none
+		sourceColumn: bridge_group
+
+	column bridge_source
+		dataType: string
+		summarizeBy: none
+		sourceColumn: bridge_source
+
+	column composition
+		dataType: string
+		summarizeBy: none
+		sourceColumn: composition
+
+	column bridge_credit_basis
+		dataType: string
+		summarizeBy: none
+		sourceColumn: bridge_credit_basis
+
+	column bridge_reason
+		dataType: string
+		summarizeBy: none
+		sourceColumn: bridge_reason
+
+	column baseline_gross
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: baseline_gross
+
+	column projected_gross
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: projected_gross
+
+	column gross_change
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: gross_change
+
+	column baseline_credit
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: baseline_credit
+
+	column projected_credit
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: projected_credit
+
+	column credit_change
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: credit_change
+
+	column rtc_debit_info
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: rtc_debit_info
+
+	column baseline_net
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: baseline_net
+
+	column projected_net
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: projected_net
+
+	column net_change
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: net_change
+
+	column baseline_result
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: baseline_result
+
+	column projected_result
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: projected_result
+
+	column result_change
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: result_change
+
+	column result_change_base
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: result_change_base
+
+	column cash_component
+		dataType: string
+		summarizeBy: none
+		sourceColumn: cash_component
+
+	column cash_source
+		dataType: string
+		summarizeBy: none
+		sourceColumn: cash_source
+
+	column cash_credit_basis
+		dataType: string
+		summarizeBy: none
+		sourceColumn: cash_credit_basis
+
+	column cash_basis
+		dataType: string
+		summarizeBy: none
+		sourceColumn: cash_basis
+
+	column cash_reason
+		dataType: string
+		summarizeBy: none
+		sourceColumn: cash_reason
+
+	column debit
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: debit
+
+	column opening_credit
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: opening_credit
+
+	column available_credit
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: available_credit
+
+	column deferred_credit
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: deferred_credit
+
+	column used_credit
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: used_credit
+
+	column payment_need
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: payment_need
+
+	column closing_credit
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: closing_credit
+
+	column total_payment_need
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: total_payment_need
+
+	partition Management = entity
+		mode: directLake
+		source
+			entityName: impact_management
+			schemaName: gold
+			expressionSource: Source
+

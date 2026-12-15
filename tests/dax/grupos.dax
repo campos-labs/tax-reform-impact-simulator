@@ -1,0 +1,7 @@
+-- Mesmo tamanho, mas COSTS ausente e PAYROLL repetido. Resultado esperado 13, 13, COSTS, 1.
+EVALUATE
+VAR Grupos = SELECTCOLUMNS({"REVENUE","DEDUCTIONS","COSTS","PAYROLL","EXPENSES","RESULT"},"id",[Value])
+VAR Caixa = SELECTCOLUMNS({"cbs","ibs_state","ibs_municipal","pis","cofins","iss","TOTAL"},"id",[Value])
+VAR Expected = UNION(Grupos,Caixa)
+VAR Invalid = UNION(FILTER(Expected,[id]<>"COSTS"),ROW("id","PAYROLL"))
+RETURN ROW("valid", COUNTROWS(Expected),"invalid", COUNTROWS(Invalid),"missing", CONCATENATEX(EXCEPT(Expected,Invalid),[id],","),"duplicates",COUNTROWS(Invalid)-COUNTROWS(DISTINCT(Invalid)))
