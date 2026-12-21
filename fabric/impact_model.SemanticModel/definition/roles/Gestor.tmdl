@@ -2,14 +2,22 @@ role Gestor
 	modelPermission: read
 
 	tablePermission Publications =
+			LEN(USEROBJECTID()) = 36 &&
+			USEROBJECTID() <> "00000000-0000-0000-0000-000000000000" &&
 			LEN(TRIM('Publications'[simulation_run_id])) = 64 &&
 			LEN(TRIM('Publications'[analytical_version_id])) = 64 &&
 			LEN(TRIM('Publications'[company_cnpj])) = 14 &&
 			CONTAINS('Access', 'Access'[user_object_id], LOWER(USEROBJECTID()), 'Access'[company_cnpj], 'Publications'[company_cnpj])
 
 	tablePermission Scenarios =
+			LEN(USEROBJECTID()) = 36 &&
+			USEROBJECTID() <> "00000000-0000-0000-0000-000000000000" &&
+			LEN(TRIM('Scenarios'[company_cnpj])) = 14 &&
+			LEN(TRIM('Scenarios'[simulation_run_id])) = 64 &&
 			NOT ISBLANK('Scenarios'[scenario_key]) &&
-			CONTAINS('Publications', 'Publications'[simulation_run_id], 'Scenarios'[simulation_run_id], 'Publications'[company_cnpj], 'Scenarios'[company_cnpj])
+			CONTAINS('Access', 'Access'[user_object_id], LOWER(USEROBJECTID()), 'Access'[company_cnpj], 'Scenarios'[company_cnpj]) &&
+			CONTAINS(FILTER('Publications', LEN(TRIM('Publications'[analytical_version_id])) = 64),
+			    'Publications'[simulation_run_id], 'Scenarios'[simulation_run_id], 'Publications'[company_cnpj], 'Scenarios'[company_cnpj])
 
 	tablePermission Access =
 			VAR Actor = LOWER(USEROBJECTID())
