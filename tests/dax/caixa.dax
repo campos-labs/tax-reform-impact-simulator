@@ -1,0 +1,12 @@
+EVALUATE
+CALCULATETABLE(
+    SUMMARIZECOLUMNS(
+        'Scenarios'[simulation_run_id], 'Publications'[analytical_version_id],
+        "Liberada", [Publicação], "Inicial", [Saldo inicial],
+        "Disponivel", [Crédito disponível], "Postergado", [Crédito postergado],
+        "Final", [Saldo final], "Caixa", [Caixa da competência],
+        "Resultado", [Resultado projetado], "Potencial", [Saldo potencial],
+        "Apropriavel", [Saldo apropriável]
+    ),
+    'Scenarios'[scenario_year] = 2033, 'Scenarios'[share_ppm] = 0
+)

@@ -1,0 +1,8 @@
+EVALUATE
+SUMMARIZECOLUMNS(
+    'Scenarios'[simulation_run_id], 'Scenarios'[scenario_year], 'Scenarios'[share_ppm],
+    "Cartao", [Crédito potencial],
+    "Grafico", SUMX(VALUES('Components'[component]), [Crédito por componente]),
+    "Saldo", [Saldo potencial],
+    "Apropriavel", [Saldo apropriável]
+)
