@@ -197,6 +197,51 @@
               "queryRef": "Scenarios.Caixa da competência",
               "nativeQueryRef": "Caixa da competência",
               "displayName": "Caixa da competência"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "company_cnpj"
+                }
+              },
+              "queryRef": "Scenarios.company_cnpj",
+              "nativeQueryRef": "Empresa",
+              "displayName": "Empresa"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "competence"
+                }
+              },
+              "queryRef": "Scenarios.competence",
+              "nativeQueryRef": "Competência",
+              "displayName": "Competência"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "simulation_run_id"
+                }
+              },
+              "queryRef": "Scenarios.simulation_run_id",
+              "nativeQueryRef": "Simulação",
+              "displayName": "Simulação"
             }
           ]
         }

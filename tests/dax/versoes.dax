@@ -7,4 +7,3 @@ SUMMARIZECOLUMNS(
     "Caixa", [Caixa da competência], "Débito", [Débito RTC],
     "Crédito", [Crédito potencial]
 )
-

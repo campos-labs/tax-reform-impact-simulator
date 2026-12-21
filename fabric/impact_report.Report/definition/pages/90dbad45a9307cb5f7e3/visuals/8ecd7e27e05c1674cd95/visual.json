@@ -161,12 +161,27 @@
                       "Entity": "Scenarios"
                     }
                   },
+                  "Property": "coverage_reasons_json"
+                }
+              },
+              "queryRef": "Scenarios.coverage_reasons_json",
+              "nativeQueryRef": "Motivos fiscais",
+              "displayName": "Motivos fiscais"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
                   "Property": "potential_coverage_reasons"
                 }
               },
               "queryRef": "Scenarios.potential_coverage_reasons",
-              "nativeQueryRef": "Limitações",
-              "displayName": "Limitações"
+              "nativeQueryRef": "Limitações potenciais",
+              "displayName": "Limitações potenciais"
             },
             {
               "field": {
@@ -176,12 +191,72 @@
                       "Entity": "Scenarios"
                     }
                   },
-                  "Property": "Contexto"
+                  "Property": "Carga potencial"
                 }
               },
-              "queryRef": "Scenarios.Contexto",
-              "nativeQueryRef": "Contexto",
-              "displayName": "Contexto"
+              "queryRef": "Scenarios.Carga potencial",
+              "nativeQueryRef": "Saldo / receita ativa",
+              "displayName": "Saldo / receita ativa"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "Carga sobre base RTC"
+                }
+              },
+              "queryRef": "Scenarios.Carga sobre base RTC",
+              "nativeQueryRef": "Saldo / base RTC",
+              "displayName": "Saldo / base RTC"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "company_cnpj"
+                }
+              },
+              "queryRef": "Scenarios.company_cnpj",
+              "nativeQueryRef": "Empresa",
+              "displayName": "Empresa"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "competence"
+                }
+              },
+              "queryRef": "Scenarios.competence",
+              "nativeQueryRef": "Competência",
+              "displayName": "Competência"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "simulation_run_id"
+                }
+              },
+              "queryRef": "Scenarios.simulation_run_id",
+              "nativeQueryRef": "Simulação",
+              "displayName": "Simulação"
             }
           ]
         }

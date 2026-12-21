@@ -11,4 +11,3 @@ CALCULATETABLE(
     ),
     Scenarios[scenario_year] = 2033, Scenarios[share_ppm] = 0, Repasse[Percentual] = 50
 )
-

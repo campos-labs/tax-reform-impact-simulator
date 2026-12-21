@@ -56,7 +56,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Rastreabilidade fiscal   /   O valor da nota se repete por componente e não deve ser somado'"
+                  "Value": "'Rastreabilidade fiscal   /   Valor da nota apenas na linha CBS de cada operação ativa'"
                 }
               }
             },
@@ -137,6 +137,21 @@
               "queryRef": "Components.direction",
               "nativeQueryRef": "Fluxo",
               "displayName": "Fluxo"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "Situação do documento"
+                }
+              },
+              "queryRef": "Scenarios.Situação do documento",
+              "nativeQueryRef": "Situação",
+              "displayName": "Situação"
             },
             {
               "field": {
@@ -257,21 +272,6 @@
               "queryRef": "Components.nfse_key",
               "nativeQueryRef": "Chave NFS-e",
               "displayName": "Chave NFS-e"
-            },
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Components"
-                    }
-                  },
-                  "Property": "operation_status"
-                }
-              },
-              "queryRef": "Components.operation_status",
-              "nativeQueryRef": "Situação",
-              "displayName": "Situação"
             },
             {
               "field": {

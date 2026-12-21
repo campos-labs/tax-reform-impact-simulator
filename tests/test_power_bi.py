@@ -62,3 +62,30 @@ def test_single_restrictive_role():
     assert "CONTAINS('Publications'" in definition
     assert "company_cnpj" in definition and "simulation_run_id" in definition
 
+
+def test_report_selection_and_evidence():
+    pages = REPORT / "definition" / "pages"
+    version_pages = set()
+    detail = False
+    for path in pages.glob("*/visuals/*/visual.json"):
+        spec = json.loads(_read(path))
+        visual = spec["visual"]
+        fields = {
+            field["queryRef"]
+            for role in visual.get("query", {}).get("queryState", {}).values()
+            for field in role["projections"]
+        }
+        if visual["visualType"] == "card":
+            labels = visual["objects"]["labels"][0]["properties"]
+            assert labels["labelDisplayUnits"]["expr"]["Literal"]["Value"] == "1D"
+        if visual["visualType"] == "slicer" and "Publications.analytical_version_id" in fields:
+            guard, = spec["filterConfig"]["filters"]
+            assert guard["field"]["Measure"]["Property"] == "Versão compatível"
+            version_pages.add(path.parents[2].name)
+        if "Components.nfse_key" in fields:
+            assert {"Scenarios.Situação do documento", "Scenarios.Valor do documento"} <= fields
+            detail = True
+        if "Scenarios.coverage_status" in fields:
+            assert {"Scenarios.coverage_reasons_json", "Scenarios.potential_coverage_reasons"} <= fields
+    assert detail
+    assert version_pages == set(json.loads(_read(pages / "pages.json"))["pageOrder"])

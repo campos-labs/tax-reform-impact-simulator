@@ -166,7 +166,7 @@
               },
               "queryRef": "Scenarios.Débito RTC",
               "nativeQueryRef": "Débito RTC",
-              "displayName": "Débito RTC"
+              "displayName": "Débito RTC conhecido"
             },
             {
               "field": {
@@ -181,7 +181,7 @@
               },
               "queryRef": "Scenarios.Crédito potencial",
               "nativeQueryRef": "Crédito potencial",
-              "displayName": "Crédito potencial"
+              "displayName": "Crédito potencial conhecido"
             },
             {
               "field": {
@@ -212,6 +212,51 @@
               "queryRef": "Scenarios.Saldo apropriável",
               "nativeQueryRef": "Saldo apropriável",
               "displayName": "Saldo apropriável"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "company_cnpj"
+                }
+              },
+              "queryRef": "Scenarios.company_cnpj",
+              "nativeQueryRef": "Empresa",
+              "displayName": "Empresa"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "competence"
+                }
+              },
+              "queryRef": "Scenarios.competence",
+              "nativeQueryRef": "Competência",
+              "displayName": "Competência"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "simulation_run_id"
+                }
+              },
+              "queryRef": "Scenarios.simulation_run_id",
+              "nativeQueryRef": "Simulação",
+              "displayName": "Simulação"
             }
           ]
         }
