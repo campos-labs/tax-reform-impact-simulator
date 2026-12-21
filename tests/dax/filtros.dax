@@ -1,0 +1,13 @@
+-- Um cenário, duas versões. Comparar cada cartão nos recortes de ISS e CBS.
+EVALUATE
+CALCULATETABLE(
+    SUMMARIZECOLUMNS(
+        Publications[analytical_version_id], Management[cash_component],
+        "Crédito no detalhe", [Crédito disponível],
+        "Caixa da versão", [Caixa da competência],
+        "Resultado da versão", [Resultado projetado],
+        "Motivo", [Limitação de caixa]
+    ),
+    Scenarios[scenario_year] = 2033, Scenarios[share_ppm] = 0,
+    Management[cash_component] IN {"iss", "cbs"}
+)

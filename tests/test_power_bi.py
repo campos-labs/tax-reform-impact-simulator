@@ -85,7 +85,13 @@ def test_report_selection_and_evidence():
         if "Components.nfse_key" in fields:
             assert {"Scenarios.Situação do documento", "Scenarios.Valor do documento"} <= fields
             detail = True
-        if "Scenarios.coverage_status" in fields:
+        if "Scenarios.Necessidade" in fields and "Management.cash_source" in fields:
+            assert "Scenarios.Limitação de caixa" in fields
+        if "Management.bridge_source" in fields:
+            assert "Scenarios.Limitação da ponte" in fields
+        if "Scenarios.Carga sobre base RTC" in fields:
+            assert "Scenarios.Estado fiscal" in fields
+        if {"Scenarios.coverage_status", "Scenarios.Estado fiscal"} & fields:
             assert {"Scenarios.coverage_reasons_json", "Scenarios.potential_coverage_reasons"} <= fields
     assert detail
     assert version_pages == set(json.loads(_read(pages / "pages.json"))["pageOrder"])

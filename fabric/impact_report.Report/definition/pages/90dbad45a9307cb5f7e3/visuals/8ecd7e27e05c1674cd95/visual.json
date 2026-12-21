@@ -125,16 +125,16 @@
             },
             {
               "field": {
-                "Column": {
+                "Measure": {
                   "Expression": {
                     "SourceRef": {
                       "Entity": "Scenarios"
                     }
                   },
-                  "Property": "coverage_status"
+                  "Property": "Estado fiscal"
                 }
               },
-              "queryRef": "Scenarios.coverage_status",
+              "queryRef": "Scenarios.Estado fiscal",
               "nativeQueryRef": "Cobertura fiscal",
               "displayName": "Cobertura fiscal"
             },
