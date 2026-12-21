@@ -140,6 +140,21 @@
             },
             {
               "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "Situação do documento"
+                }
+              },
+              "queryRef": "Scenarios.Situação do documento",
+              "nativeQueryRef": "Situação",
+              "displayName": "Situação"
+            },
+            {
+              "field": {
                 "Column": {
                   "Expression": {
                     "SourceRef": {
@@ -257,21 +272,6 @@
               "queryRef": "Components.nfse_key",
               "nativeQueryRef": "Chave NFS-e",
               "displayName": "Chave NFS-e"
-            },
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Components"
-                    }
-                  },
-                  "Property": "operation_status"
-                }
-              },
-              "queryRef": "Components.operation_status",
-              "nativeQueryRef": "Situação",
-              "displayName": "Situação"
             },
             {
               "field": {

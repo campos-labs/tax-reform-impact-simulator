@@ -185,16 +185,16 @@
             },
             {
               "field": {
-                "Column": {
+                "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "Management"
+                      "Entity": "Scenarios"
                     }
                   },
-                  "Property": "cash_reason"
+                  "Property": "Limitação de caixa"
                 }
               },
-              "queryRef": "Management.cash_reason",
+              "queryRef": "Scenarios.Limitação de caixa",
               "nativeQueryRef": "Limitação",
               "displayName": "Limitação"
             },

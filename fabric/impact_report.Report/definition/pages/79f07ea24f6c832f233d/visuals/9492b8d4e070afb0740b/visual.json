@@ -140,16 +140,16 @@
             },
             {
               "field": {
-                "Column": {
+                "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "Management"
+                      "Entity": "Scenarios"
                     }
                   },
-                  "Property": "bridge_reason"
+                  "Property": "Limitação da ponte"
                 }
               },
-              "queryRef": "Management.bridge_reason",
+              "queryRef": "Scenarios.Limitação da ponte",
               "nativeQueryRef": "Limitação",
               "displayName": "Limitação"
             }

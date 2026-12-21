@@ -170,6 +170,18 @@ table Scenarios
 	measure Despesas = CALCULATE([Efeito do grupo], Management[bridge_group]="EXPENSES")
 		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
 
+	measure 'Estado fiscal' = IF([Cenário publicado], SELECTEDVALUE(Scenarios[coverage_status]))
+
+	measure 'Limitação de caixa' =
+			VAR K = SELECTEDVALUE(Management[cash_component])
+			RETURN IF([Versão única] && NOT ISBLANK(K) && K <> "TOTAL", SELECTEDVALUE(Management[cash_reason]))
+
+	measure 'Limitação da ponte' =
+			VAR K = SELECTEDVALUE(Management[bridge_group])
+			RETURN IF([Versão única] && NOT ISBLANK(K) && K <> "RESULT", SELECTEDVALUE(Management[bridge_reason]))
+
+	measure 'Situação do documento' = IF([Cenário publicado] && HASONEVALUE(Components[nfse_key]), SELECTEDVALUE(Components[operation_status]))
+
 	column simulation_run_id
 		dataType: string
 		summarizeBy: none
