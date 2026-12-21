@@ -27,7 +27,7 @@ def test_direct_lake_contracts():
         assert "schemaName: gold" in definition
         schemas = CONTRACTS | {
             PUBLICATIONS: SCHEMA,
-            "gold.bi_access": "user_object_id STRING, company_cnpj STRING",
+            "gold.bi_access": "user_object_id STRING, company_cnpj STRING, user_upn STRING",
         }
         schema = schemas["gold." + physical]
         for column, kind in re.findall(r"(\w+) (STRING|DECIMAL|BIGINT|INT|BOOLEAN)", schema):
@@ -62,13 +62,18 @@ def test_single_restrictive_role():
     role, = (MODEL / "roles").glob("*.tmdl")
     definition = _read(role)
     assert TABLES["Access"] == "bi_access"
-    assert "tablePermission Access" in definition and "LOWER(USEROBJECTID())" in definition
-    assert "'Access'[user_object_id] == Actor" in definition
-    for table in ("Publications", "Scenarios"):
+    for table in ("Access", "Publications", "Scenarios"):
         rule = definition.split(f"tablePermission {table} =")[1].split("tablePermission")[0]
-        assert "LEN(USEROBJECTID()) = 36" in rule
-        assert "CONTAINS('Access', 'Access'[user_object_id], LOWER(USEROBJECTID())," in rule
-        assert f"'Access'[company_cnpj], '{table}'[company_cnpj]" in rule
+        assert "VAR Principal = LOWER(USERPRINCIPALNAME())" in rule
+        assert "VAR Actor = LOWER(USEROBJECTID())" in rule
+        assert 'CONTAINSSTRING(Principal, "@")' in rule
+        assert "'Access'[user_upn] == Principal" in rule
+        assert "LEN('Access'[user_object_id]) = 36" in rule
+        assert "(Actor == Principal || Actor == 'Access'[user_object_id])" in rule
+        if table == "Access":
+            continue
+        assert "COUNTROWS(FILTER('Access'," in rule
+        assert f"'Access'[company_cnpj] == '{table}'[company_cnpj])) = 1" in rule
         assert "LEN(TRIM('Publications'[analytical_version_id])) = 64" in rule
     scenarios = definition.split("tablePermission Scenarios =")[1].split("tablePermission")[0]
     assert "'Publications'[simulation_run_id], 'Scenarios'[simulation_run_id]" in scenarios

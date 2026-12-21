@@ -171,10 +171,16 @@ O saldo potencial é uma hipótese. O saldo apropriável exige evidência. Débi
 Antes de implantar o modelo, crie no Lakehouse de destino a tabela Delta vazia com Spark SQL. Somente o responsável pela segurança deve administrar os vínculos. Não copie autorizações entre ambientes.
 
 ```sql
-CREATE TABLE IF NOT EXISTS gold.bi_access (user_object_id STRING, company_cnpj STRING) USING DELTA
+CREATE TABLE IF NOT EXISTS gold.bi_access (user_object_id STRING, company_cnpj STRING, user_upn STRING) USING DELTA
 ```
 
-Use o Object ID do usuário no tenant de destino (UUID minúsculo) e o CNPJ canônico de 14 caracteres. Não versione identidades. A função única Gestor filtra Access pela identidade. Publications e Scenarios verificam diretamente o vínculo da empresa com o usuário. Scenarios exige também uma versão liberada para a empresa e execução. Uma consulta a Publications dentro do predicado de Scenarios, sozinha, não garantiu a restrição por usuário no teste do serviço. Sem vínculo, espere zero linhas de negócio. Não acumule papéis que ampliem a leitura.
+Para a instalação anterior com duas colunas, execute uma vez `ALTER TABLE gold.bi_access ADD COLUMNS (user_upn STRING)` e confira a coluna no endpoint antes de atualizar o modelo. Vínculos sem UPN permanecem bloqueados. Não recrie a tabela.
+
+Valide no Entra o Object ID (UUID) e o UPN completo atual da mesma conta interna. Grave ambos em minúsculas com o CNPJ canônico de 14 caracteres. Use somente uma linha por identidade e empresa. Rejeite conflitos entre UUID e UPN antes de gravar. O UPN é o login de diretório, que pode diferir do endereço de email.
+
+No ambiente testado, `USEROBJECTID()` devolveu o UPN na sessão real e na API. Exigimos correspondência exata de `USERPRINCIPALNAME()` com o UPN cadastrado. Se o serviço informar um UUID, ele também precisa coincidir. Quando só há UPN, o modelo não verifica o UUID no diretório em tempo real. **Antes de renomear, excluir ou reutilizar um login**, suspenda o acesso, remova os vínculos antigos, atualize o modelo e comprove a negativa. Só então autorize a nova identidade após reconferência no Entra. Não use esse fluxo para contas convidadas ou logins reciclados sem controle de ciclo de vida.
+
+ Não versione identidades. A função única Gestor filtra Access pela identidade. Publications e Scenarios verificam diretamente o vínculo da empresa com o usuário. Scenarios exige também uma versão liberada para a empresa e execução. Uma consulta a Publications dentro do predicado de Scenarios, sozinha, não garantiu a restrição por usuário no teste do serviço. Sem vínculo, espere zero linhas de negócio. Não acumule papéis que ampliem a leitura.
 
 **Troca de empresa ou revogação**
 

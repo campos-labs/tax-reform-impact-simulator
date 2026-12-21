@@ -1,0 +1,11 @@
+-- Executar como Gestor com um único vínculo na massa de referência.
+-- Esperados um CNPJ, uma simulação, 9 cenários e 270 componentes.
+-- As duas versões têm 234 movimentos no total. Conferir também gerencial.dax.
+EVALUATE
+SUMMARIZECOLUMNS(
+    Scenarios[company_cnpj], Scenarios[simulation_run_id],
+    "Cenarios", COUNTROWS(Scenarios),
+    "Componentes", COUNTROWS(Components),
+    "Versoes", DISTINCTCOUNT(Management[analytical_version_id]),
+    "Movimentos", COUNTROWS(Management)
+)
