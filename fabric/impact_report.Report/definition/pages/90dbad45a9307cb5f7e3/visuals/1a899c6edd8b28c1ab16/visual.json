@@ -56,7 +56,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Débitos e créditos por tributo'"
+                  "Value": "'Débitos e créditos conhecidos por tributo'"
                 }
               }
             },

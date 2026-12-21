@@ -227,6 +227,156 @@
               "queryRef": "Scenarios.Publicação",
               "nativeQueryRef": "Publicação",
               "displayName": "Publicação"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "Débito RTC"
+                }
+              },
+              "queryRef": "Scenarios.Débito RTC",
+              "nativeQueryRef": "Débito RTC",
+              "displayName": "Débito RTC conhecido"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "Crédito potencial"
+                }
+              },
+              "queryRef": "Scenarios.Crédito potencial",
+              "nativeQueryRef": "Crédito potencial",
+              "displayName": "Crédito potencial conhecido"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "Saldo potencial"
+                }
+              },
+              "queryRef": "Scenarios.Saldo potencial",
+              "nativeQueryRef": "Saldo potencial",
+              "displayName": "Saldo potencial"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "Saldo apropriável"
+                }
+              },
+              "queryRef": "Scenarios.Saldo apropriável",
+              "nativeQueryRef": "Saldo apropriável",
+              "displayName": "Saldo apropriável"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "Resultado projetado"
+                }
+              },
+              "queryRef": "Scenarios.Resultado projetado",
+              "nativeQueryRef": "Resultado projetado",
+              "displayName": "Resultado projetado"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "Caixa da competência"
+                }
+              },
+              "queryRef": "Scenarios.Caixa da competência",
+              "nativeQueryRef": "Caixa da competência",
+              "displayName": "Caixa da competência"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "coverage_status"
+                }
+              },
+              "queryRef": "Scenarios.coverage_status",
+              "nativeQueryRef": "Cobertura fiscal",
+              "displayName": "Cobertura fiscal"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "potential_coverage_status"
+                }
+              },
+              "queryRef": "Scenarios.potential_coverage_status",
+              "nativeQueryRef": "Cobertura potencial",
+              "displayName": "Cobertura potencial"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "coverage_reasons_json"
+                }
+              },
+              "queryRef": "Scenarios.coverage_reasons_json",
+              "nativeQueryRef": "Motivos fiscais",
+              "displayName": "Motivos fiscais"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "potential_coverage_reasons"
+                }
+              },
+              "queryRef": "Scenarios.potential_coverage_reasons",
+              "nativeQueryRef": "Limitações potenciais",
+              "displayName": "Limitações potenciais"
             }
           ]
         }

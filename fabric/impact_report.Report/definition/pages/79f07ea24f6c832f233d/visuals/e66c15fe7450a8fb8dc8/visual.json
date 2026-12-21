@@ -91,25 +91,6 @@
     },
     "query": {
       "queryState": {
-        "Category": {
-          "projections": [
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Management"
-                    }
-                  },
-                  "Property": "bridge_group"
-                }
-              },
-              "queryRef": "Management.bridge_group",
-              "nativeQueryRef": "Grupo",
-              "displayName": "Grupo"
-            }
-          ]
-        },
         "Y": {
           "projections": [
             {
@@ -120,12 +101,57 @@
                       "Entity": "Scenarios"
                     }
                   },
-                  "Property": "Efeito do grupo"
+                  "Property": "Variação da receita líquida"
                 }
               },
-              "queryRef": "Scenarios.Efeito do grupo",
-              "nativeQueryRef": "Efeito do grupo",
-              "displayName": "Efeito do grupo"
+              "queryRef": "Scenarios.Variação da receita líquida",
+              "nativeQueryRef": "Variação da receita líquida",
+              "displayName": "Variação da receita líquida"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "Custos"
+                }
+              },
+              "queryRef": "Scenarios.Custos",
+              "nativeQueryRef": "Custos",
+              "displayName": "Custos"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "Folha"
+                }
+              },
+              "queryRef": "Scenarios.Folha",
+              "nativeQueryRef": "Folha",
+              "displayName": "Folha"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "Despesas"
+                }
+              },
+              "queryRef": "Scenarios.Despesas",
+              "nativeQueryRef": "Despesas",
+              "displayName": "Despesas"
             }
           ]
         }
