@@ -64,11 +64,15 @@ def test_single_restrictive_role():
     assert TABLES["Access"] == "bi_access"
     assert "tablePermission Access" in definition and "LOWER(USEROBJECTID())" in definition
     assert "'Access'[user_object_id] == Actor" in definition
-    assert "tablePermission Publications" in definition and "CONTAINS('Access'" in definition
-    assert "LEN(TRIM('Publications'[analytical_version_id])) = 64" in definition
-    assert "tablePermission Scenarios" in definition
-    assert "CONTAINS('Publications'" in definition
-    assert "company_cnpj" in definition and "simulation_run_id" in definition
+    for table in ("Publications", "Scenarios"):
+        rule = definition.split(f"tablePermission {table} =")[1].split("tablePermission")[0]
+        assert "LEN(USEROBJECTID()) = 36" in rule
+        assert "CONTAINS('Access', 'Access'[user_object_id], LOWER(USEROBJECTID())," in rule
+        assert f"'Access'[company_cnpj], '{table}'[company_cnpj]" in rule
+        assert "LEN(TRIM('Publications'[analytical_version_id])) = 64" in rule
+    scenarios = definition.split("tablePermission Scenarios =")[1].split("tablePermission")[0]
+    assert "'Publications'[simulation_run_id], 'Scenarios'[simulation_run_id]" in scenarios
+    assert "'Publications'[company_cnpj], 'Scenarios'[company_cnpj]" in scenarios
 
 
 def test_report_selection_and_evidence():

@@ -174,7 +174,7 @@ Antes de implantar o modelo, crie no Lakehouse de destino a tabela Delta vazia c
 CREATE TABLE IF NOT EXISTS gold.bi_access (user_object_id STRING, company_cnpj STRING) USING DELTA
 ```
 
-Use o Object ID do usuário no tenant de destino (UUID minúsculo) e o CNPJ canônico de 14 caracteres. Não versione identidades. A função única Gestor filtra Access pela identidade, Publications pela empresa autorizada e Scenarios pela execução liberada. Sem vínculo, espere zero linhas de negócio. Não acumule papéis que ampliem a leitura.
+Use o Object ID do usuário no tenant de destino (UUID minúsculo) e o CNPJ canônico de 14 caracteres. Não versione identidades. A função única Gestor filtra Access pela identidade. Publications e Scenarios verificam diretamente o vínculo da empresa com o usuário. Scenarios exige também uma versão liberada para a empresa e execução. Uma consulta a Publications dentro do predicado de Scenarios, sozinha, não garantiu a restrição por usuário no teste do serviço. Sem vínculo, espere zero linhas de negócio. Não acumule papéis que ampliem a leitura.
 
 **Troca de empresa ou revogação**
 
@@ -188,6 +188,7 @@ A consulta `gerencial.dax` confere situações e motivos por cenário e versão,
 
 - Configure [identidade fixa](https://learn.microsoft.com/en-us/fabric/get-started/direct-lake-fixed-identity) com SSO desativado e leitura mínima das cinco tabelas. Consumidor pelo relatório ou App, sem função no workspace, Build ou acesso direto às fontes.
 - Em outro workspace de teste, confira o Lakehouse e o Environment do Notebook, o ID do Notebook no Pipeline, servidor e banco SQL em `definition/expressions.tmdl`, conexão fixa, vínculo relativo em `definition.pbir` e papéis. O Notebook procura `impact_model` no workspace atual e confronta as cinco URIs com o Lakehouse local. Use um conjunto distinguível no destino e confirme a ausência dos dados de origem.
+- Antes de conceder uma empresa, rode [sem_autorizacao.dax](../tests/dax/sem_autorizacao.dax) no contexto do consumidor de teste com a função Gestor, por exemplo via `executeQueries` com `impersonatedUserName`. Confirme a identidade efetiva com `USERPRINCIPALNAME()` e exija oito zeros. Compartilhe sem incluir filtros do operador. Em sessão separada, redefina para o padrão, abra as listas de empresa, simulação e versão e confira Evidências. Cartões vazios não comprovam isolamento.
 - Com outro usuário, teste duas empresas e uma identidade sem autorização. Verifique seletores, consultas a fatos, exportações resumidas e navegação. Confirme a negativa no SQL, OneLake e refresh. Repita com interrupções após componentes, cenários e segunda versão, inclusive durante refresh manual. Apenas versões liberadas devem ser acessíveis. Administradores podem acessar linhas físicas fora da RLS.
 - Reexecute as [consultas DAX](../tests/dax) com dados sintéticos. Compare `versoes.dax` por chave ao SQL abaixo, mantendo nulos. Em `repasse.dax` as 808 linhas devem reconciliar as parcelas ou preservar a ausência. Em `grupos.dax` a contagem permanece 13 apesar do grupo ausente.
 
