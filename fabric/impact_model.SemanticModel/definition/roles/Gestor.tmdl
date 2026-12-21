@@ -1,9 +1,19 @@
 role Gestor
 	modelPermission: read
 
-	tablePermission Publications = FALSE()
+	tablePermission Publications =
+			LEN(TRIM('Publications'[simulation_run_id])) = 64 &&
+			LEN(TRIM('Publications'[analytical_version_id])) = 64 &&
+			LEN(TRIM('Publications'[company_cnpj])) = 14 &&
+			CONTAINS('Access', 'Access'[user_object_id], LOWER(USEROBJECTID()), 'Access'[company_cnpj], 'Publications'[company_cnpj])
 
 	tablePermission Scenarios =
 			NOT ISBLANK('Scenarios'[scenario_key]) &&
 			CONTAINS('Publications', 'Publications'[simulation_run_id], 'Scenarios'[simulation_run_id], 'Publications'[company_cnpj], 'Scenarios'[company_cnpj])
+
+	tablePermission Access =
+			VAR Actor = LOWER(USEROBJECTID())
+			RETURN LEN(Actor) = 36 && Actor <> "00000000-0000-0000-0000-000000000000"
+			    && 'Access'[user_object_id] == Actor
+			    && LEN(TRIM('Access'[company_cnpj])) = 14
 

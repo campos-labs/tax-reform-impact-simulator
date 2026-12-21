@@ -182,6 +182,27 @@ table Scenarios
 
 	measure 'Situação do documento' = IF([Cenário publicado] && HASONEVALUE(Components[nfse_key]), SELECTEDVALUE(Components[operation_status]))
 
+	measure 'Situação gerencial' =
+			VAR Economic = NOT ISBLANK([Resultado projetado])
+			VAR Financial = NOT ISBLANK([Caixa da competência])
+			RETURN IF([Versão única], SWITCH(TRUE(),
+			    Economic && Financial, "Disponível",
+			    Economic, "Caixa indisponível",
+			    Financial, "Resultado indisponível",
+			    "Complemento insuficiente"))
+
+	measure 'Motivos da ponte' =
+			VAR Reasons = CALCULATETABLE(VALUES('Management'[bridge_reason]),
+			    REMOVEFILTERS('Management'[bridge_group], 'Management'[cash_component], 'Management'[bridge_source], 'Management'[bridge_reason], 'Management'[cash_source], 'Management'[cash_reason]))
+			RETURN IF([Versão única], CONCATENATEX(FILTER(Reasons, LEN(TRIM('Management'[bridge_reason])) > 0),
+			    'Management'[bridge_reason], ", ", 'Management'[bridge_reason], ASC))
+
+	measure 'Motivos do caixa' =
+			VAR Reasons = CALCULATETABLE(VALUES('Management'[cash_reason]),
+			    REMOVEFILTERS('Management'[bridge_group], 'Management'[cash_component], 'Management'[bridge_source], 'Management'[bridge_reason], 'Management'[cash_source], 'Management'[cash_reason]))
+			RETURN IF([Versão única], CONCATENATEX(FILTER(Reasons, LEN(TRIM('Management'[cash_reason])) > 0),
+			    'Management'[cash_reason], ", ", 'Management'[cash_reason], ASC))
+
 	column simulation_run_id
 		dataType: string
 		summarizeBy: none

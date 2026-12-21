@@ -1,0 +1,22 @@
+table Access
+	isHidden
+
+	column user_object_id
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: user_object_id
+
+	column company_cnpj
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: company_cnpj
+
+	partition Access = entity
+		mode: directLake
+		source
+			entityName: bi_access
+			schemaName: gold
+			expressionSource: Source
+

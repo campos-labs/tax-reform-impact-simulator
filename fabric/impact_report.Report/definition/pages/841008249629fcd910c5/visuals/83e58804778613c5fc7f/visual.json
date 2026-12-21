@@ -236,6 +236,51 @@
                       "Entity": "Scenarios"
                     }
                   },
+                  "Property": "Situação gerencial"
+                }
+              },
+              "queryRef": "Scenarios.Situação gerencial",
+              "nativeQueryRef": "Situação gerencial",
+              "displayName": "Situação gerencial"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "Motivos da ponte"
+                }
+              },
+              "queryRef": "Scenarios.Motivos da ponte",
+              "nativeQueryRef": "Motivos da ponte",
+              "displayName": "Motivos da ponte"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "Motivos do caixa"
+                }
+              },
+              "queryRef": "Scenarios.Motivos do caixa",
+              "nativeQueryRef": "Motivos do caixa",
+              "displayName": "Motivos do caixa"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
                   "Property": "Débito RTC"
                 }
               },

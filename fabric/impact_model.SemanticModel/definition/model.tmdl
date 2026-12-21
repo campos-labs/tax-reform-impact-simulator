@@ -8,6 +8,7 @@ ref table Components
 ref table Management
 ref table Publications
 ref table Repasse
+ref table Access
 
 ref role Gestor
 
