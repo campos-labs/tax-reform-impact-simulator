@@ -25,7 +25,11 @@ def test_direct_lake_contracts():
         assert "mode: directLake" in definition
         assert f"entityName: {physical}" in definition
         assert "schemaName: gold" in definition
-        schema = (CONTRACTS | {PUBLICATIONS: SCHEMA})["gold." + physical]
+        schemas = CONTRACTS | {
+            PUBLICATIONS: SCHEMA,
+            "gold.bi_access": "user_object_id STRING, company_cnpj STRING",
+        }
+        schema = schemas["gold." + physical]
         for column, kind in re.findall(r"(\w+) (STRING|DECIMAL|BIGINT|INT|BOOLEAN)", schema):
             assert f"sourceColumn: {column}\n" in definition
             if kind == "DECIMAL":
@@ -57,7 +61,11 @@ def test_report_bindings():
 def test_single_restrictive_role():
     role, = (MODEL / "roles").glob("*.tmdl")
     definition = _read(role)
-    assert "tablePermission Publications = FALSE()" in definition
+    assert TABLES["Access"] == "bi_access"
+    assert "tablePermission Access" in definition and "LOWER(USEROBJECTID())" in definition
+    assert "'Access'[user_object_id] == Actor" in definition
+    assert "tablePermission Publications" in definition and "CONTAINS('Access'" in definition
+    assert "LEN(TRIM('Publications'[analytical_version_id])) = 64" in definition
     assert "tablePermission Scenarios" in definition
     assert "CONTAINS('Publications'" in definition
     assert "company_cnpj" in definition and "simulation_run_id" in definition
@@ -82,6 +90,10 @@ def test_report_selection_and_evidence():
             guard, = spec["filterConfig"]["filters"]
             assert guard["field"]["Measure"]["Property"] == "Versão compatível"
             version_pages.add(path.parents[2].name)
+        if "Scenarios.Publicação" in fields:
+            assert {"Scenarios.Motivos da ponte", "Scenarios.Motivos do caixa", "Scenarios.Situação gerencial"} <= fields
+        if {"Scenarios.Resultado base", "Publications.analytical_version_id"} <= fields:
+            assert "Scenarios.Situação gerencial" in fields
         if "Components.nfse_key" in fields:
             assert {"Scenarios.Situação do documento", "Scenarios.Valor do documento"} <= fields
             detail = True

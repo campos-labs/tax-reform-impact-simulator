@@ -6,7 +6,7 @@ from tax_reform_impact_simulator import bi_refresh as bi
 
 
 @pytest.mark.parametrize(("failure", "stage"), [
-    ("source", "BINDING"), ("refresh", "REFRESH"), ("counts", "DAX"),
+    ("source", "BINDING"), ("foreign_access", "BINDING"), ("fallback_access", "BINDING"), ("refresh", "REFRESH"), ("counts", "DAX"),
     ("dax", "DAX"), ("invalid", "DAX"), ("zero", "DAX"), ("duplicate", "DAX"), ("missing", "DAX"), ("", "VALIDATED"),
 ])
 def test_refresh_transaction_and_validation(monkeypatch, failure, stage):
@@ -36,6 +36,11 @@ def test_refresh_transaction_and_validation(monkeypatch, failure, stage):
             rows = [{"[TableName]": name, "[StorageMode]": "DirectLake", "[DirectLakeFallbackInfo]": None,
                      "[DirectLakeUri]": f"/{workspace}/{source}/Tables/gold/{table}/"}
                     for name, table in bi.TABLES.items()]
+            access = next(row for row in rows if row["[TableName]"] == "Access")
+            if failure == "foreign_access":
+                access["[DirectLakeUri]"] = access["[DirectLakeUri]"].replace(lake, "other")
+            if failure == "fallback_access":
+                access["[DirectLakeFallbackInfo]"] = "unsupported"
         elif failure == "dax":
             return {}, {"results": [{"error": "sensitive"}]}
         elif "SUMMARIZECOLUMNS" in body["queries"][0]["query"]:
@@ -58,4 +63,4 @@ def test_refresh_transaction_and_validation(monkeypatch, failure, stage):
         assert result["bi_reason"] == "MODEL_NOT_RECONCILED"
         assert result["bi_refresh_id"] == request_id
     assert "sensitive" not in str(result)
-    assert len(posted) == int(failure != "source")
+    assert len(posted) == int(stage != "BINDING")

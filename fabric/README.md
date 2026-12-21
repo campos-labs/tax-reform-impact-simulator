@@ -161,17 +161,33 @@ O saldo potencial é uma hipótese. O saldo apropriável exige evidência. Débi
 ### Operação e recuperação
 
 1. Em desenvolvimento, execute primeiro `PREVIEW_ANALYSIS` e confirme a revisão com `EXECUTE_ANALYSIS`. O refresh só começa depois de publicar a análise e conferir o manifesto, o conjunto cenário/documento/tributo, a origem e as combinações da ponte e do caixa. Uma versão nova entra no catálogo por append. Repetições conferem a publicação existente.
-2. Na primeira implantação, aguarde a sincronização SQL das quatro tabelas físicas, inclusive `gold.bi_publications`. Se necessário, atualize os metadados do endpoint. Implante o modelo e faça o primeiro enquadramento. Confira `EVALUATE TABLETRAITS()` para as quatro origens do Lakehouse, sem fallback. A tabela de parâmetros Repasse é calculada localmente.
+2. Na primeira implantação, aguarde a sincronização SQL das cinco tabelas físicas, inclusive `gold.bi_publications` e `gold.bi_access` (crie a última conforme abaixo). Se necessário, atualize os metadados do endpoint. Implante o modelo e faça o primeiro enquadramento. Confira `EVALUATE TABLETRAITS()` para as cinco origens do Lakehouse, sem fallback. A tabela de parâmetros Repasse é calculada localmente.
 3. Verifique `status`, `bi_status`, `bi_stage` e `bi_refresh_id` em Registrar resultado. Sucesso do Pipeline ou da Gold sozinho é insuficiente. Apenas `AVAILABLE` confirma a atualização e a conferência de origem, contagens, chaves de cenário, integridade gerencial e cinco medidas da versão solicitada (crédito potencial conhecido, saldo potencial, saldo apropriável, resultado projetado e necessidade de caixa). O operador precisa poder consultar e atualizar o modelo.
 4. Use `bi_reason` no diagnóstico. `MODEL_NOT_RECONCILED` pede conferir os valores DAX, as chaves, os nulos e a origem. `CHECK_REFRESH_HISTORY` pede conferir o histórico do serviço antes de repetir. Uma publicação da Gold pode terminar com `status=COMPLETED` e `bi_status=FAILED`. Após falha em RELEASE, corrija o motivo e repita a execução confirmada. Para uma versão liberada, use `MODO=REFRESH_BI`, `SIMULACAO_ID`, `VERSAO_ANALITICA_ID` e `JUSTIFICATIVA`. Esse caminho lê novamente as projeções e o catálogo, sem CSV ou recálculo. Em timeout confira primeiro o histórico do modelo, pois uma requisição aceita pode continuar. Erro DAX após refresh exige investigação e nova conferência. Não há reversão automática do enquadramento já concluído.
 5. No portal, em Configurações do modelo → Atualização, desative [Keep your Direct Lake data up to date](https://learn.microsoft.com/en-us/fabric/fundamentals/direct-lake-how-it-works). Confira após reimplantar. Evite atualizações paralelas externas ao fluxo. A trava não controla uma chamada independente ao serviço.
 
 ### Segurança e reimplantação
 
-**Não compartilhar antes da homologação.** O papel Gestor vem fechado com `FALSE()`. Na implantação autorizada, substitua somente esse predicado de Publications por uma lista explícita de pares de identidade e empresa, por exemplo `USEROBJECTID() = "<id autorizado>" && 'Publications'[company_cnpj] = "<empresa>"`. Mantenha a regra de Scenarios no mesmo papel. Confira o resultado após qualquer sincronização do Git. Não conceda papéis adicionais que ampliem a leitura.
+Antes de implantar o modelo, crie no Lakehouse de destino a tabela Delta vazia com Spark SQL. Somente o responsável pela segurança deve administrar os vínculos. Não copie autorizações entre ambientes.
 
-- Configure [identidade fixa](https://learn.microsoft.com/en-us/fabric/get-started/direct-lake-fixed-identity) com SSO desativado e leitura mínima das quatro tabelas. Consumidor pelo relatório ou App, sem função no workspace, Build ou acesso direto às fontes.
-- Em outro workspace de teste, confira o Lakehouse e o Environment do Notebook, o ID do Notebook no Pipeline, servidor e banco SQL em `definition/expressions.tmdl`, conexão fixa, vínculo relativo em `definition.pbir` e papéis. O Notebook procura `impact_model` no workspace atual e confronta as quatro URIs com o Lakehouse local. Use um conjunto distinguível no destino e confirme a ausência dos dados de origem.
+```sql
+CREATE TABLE IF NOT EXISTS gold.bi_access (user_object_id STRING, company_cnpj STRING) USING DELTA
+```
+
+Use o Object ID do usuário no tenant de destino (UUID minúsculo) e o CNPJ canônico de 14 caracteres. Não versione identidades. A função única Gestor filtra Access pela identidade, Publications pela empresa autorizada e Scenarios pela execução liberada. Sem vínculo, espere zero linhas de negócio. Não acumule papéis que ampliem a leitura.
+
+**Troca de empresa ou revogação**
+
+1. Suspenda o acesso efetivo pelo serviço, inclusive por grupos, aplicativos e permissões diretas. Confirme a negativa em sessão separada antes de prosseguir. Não suponha propagação imediata. Coordene com os operadores para evitar refresh concorrente.
+2. Valide a lista completa de empresas do usuário, sem duplicatas nem campos vazios. Substitua seus vínculos em uma transação Delta com `replaceWhere` limitado ao UUID validado. Para revogação total use um único DELETE filtrado. Confira o conjunto gravado e a preservação dos demais usuários.
+3. Toda gravação confirmada pode entrar no próximo refresh completo, inclusive em `REFRESH_BI` de outra versão. O refresh seletivo com `objects: [{"table":"Access"}]` é experimental. A alteração Delta por si só não comprova revogação no modelo.
+4. Confira os vínculos enquadrados com operador autorizado. Em caso de falha ou atraso mantenha o bloqueio. Para troca, só então restabeleça a leitura restrita e teste isoladamente a empresa permitida e a anterior. Para revogação mantenha a negativa.
+5. Em divergência DAX após refresh concluído, suspenda o consumo afetado, preserve o ID da atualização, confronte as chaves e medidas com a Gold e corrija a causa. Repita `REFRESH_BI`, confira `AVAILABLE` e valide novamente o isolamento antes de liberar o consumo.
+
+A consulta `gerencial.dax` confere situações e motivos por cenário e versão, inclusive quando todas as medidas financeiras são nulas.
+
+- Configure [identidade fixa](https://learn.microsoft.com/en-us/fabric/get-started/direct-lake-fixed-identity) com SSO desativado e leitura mínima das cinco tabelas. Consumidor pelo relatório ou App, sem função no workspace, Build ou acesso direto às fontes.
+- Em outro workspace de teste, confira o Lakehouse e o Environment do Notebook, o ID do Notebook no Pipeline, servidor e banco SQL em `definition/expressions.tmdl`, conexão fixa, vínculo relativo em `definition.pbir` e papéis. O Notebook procura `impact_model` no workspace atual e confronta as cinco URIs com o Lakehouse local. Use um conjunto distinguível no destino e confirme a ausência dos dados de origem.
 - Com outro usuário, teste duas empresas e uma identidade sem autorização. Verifique seletores, consultas a fatos, exportações resumidas e navegação. Confirme a negativa no SQL, OneLake e refresh. Repita com interrupções após componentes, cenários e segunda versão, inclusive durante refresh manual. Apenas versões liberadas devem ser acessíveis. Administradores podem acessar linhas físicas fora da RLS.
 - Reexecute as [consultas DAX](../tests/dax) com dados sintéticos. Compare `versoes.dax` por chave ao SQL abaixo, mantendo nulos. Em `repasse.dax` as 808 linhas devem reconciliar as parcelas ou preservar a ausência. Em `grupos.dax` a contagem permanece 13 apesar do grupo ausente.
 

@@ -12,7 +12,7 @@ from . import bi_publication
 
 
 TABLES = {"Scenarios": "impact_scenarios", "Components": "impact_components",
-          "Management": "impact_management", "Publications": "bi_publications"}
+          "Management": "impact_management", "Publications": "bi_publications", "Access": "bi_access"}
 
 
 def _request(get_token, url, body=None):
