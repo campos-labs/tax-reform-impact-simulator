@@ -1,0 +1,10 @@
+-- No exemplo de 2033 com Simples 0% são 30 linhas, seis canceladas e quatro valores de nota.
+EVALUATE
+CALCULATETABLE(
+    SUMMARIZECOLUMNS(
+        Scenarios[simulation_run_id], Components[nfse_key], Components[component],
+        "Situação", [Situação do documento], "Valor", [Valor do documento],
+        "Débito", [Débito por componente], "Crédito", [Crédito por componente]
+    ),
+    Scenarios[scenario_year] = 2033, Scenarios[share_ppm] = 0
+)

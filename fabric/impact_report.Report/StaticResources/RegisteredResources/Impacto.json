@@ -1,0 +1,14 @@
+{
+  "name": "Impacto",
+  "dataColors": [
+    "#006E69",
+    "#4079AB",
+    "#D39340",
+    "#665591",
+    "#A74753",
+    "#122D40"
+  ],
+  "foreground": "#122D40",
+  "background": "#FFFFFF",
+  "tableAccent": "#006E69"
+}

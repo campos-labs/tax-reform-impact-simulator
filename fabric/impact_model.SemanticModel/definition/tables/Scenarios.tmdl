@@ -1,0 +1,372 @@
+table Scenarios
+
+	measure 'Versão única' =
+			VAR C = SELECTEDVALUE('Scenarios'[scenario_key])
+			VAR V = SELECTEDVALUE('Publications'[analytical_version_id])
+			VAR Pairs = CALCULATETABLE(
+			    SELECTCOLUMNS('Management', "G", 'Management'[bridge_group], "T", 'Management'[cash_component]),
+			    REMOVEFILTERS('Management'[bridge_group], 'Management'[cash_component], 'Management'[bridge_source], 'Management'[bridge_reason], 'Management'[cash_source], 'Management'[cash_reason]))
+			VAR RequiredPairs = {
+			    ("REVENUE", BLANK()), ("DEDUCTIONS", BLANK()), ("COSTS", BLANK()),
+			    ("PAYROLL", BLANK()), ("EXPENSES", BLANK()), ("RESULT", BLANK()),
+			    (BLANK(), "pis"), (BLANK(), "cofins"), (BLANK(), "iss"),
+			    (BLANK(), "cbs"), (BLANK(), "ibs_state"), (BLANK(), "ibs_municipal"), (BLANK(), "TOTAL")
+			}
+			RETURN [Cenário publicado] && NOT ISBLANK(C) && NOT ISBLANK(V)
+			    && COUNTROWS(Pairs) = COUNTROWS(RequiredPairs)
+			    && ISEMPTY(EXCEPT(RequiredPairs, Pairs))
+		isHidden
+
+	measure 'Saldo potencial' = IF([Cenário publicado], SELECTEDVALUE('Scenarios'[rtc_net_potential]))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Saldo apropriável' = IF([Cenário publicado], SELECTEDVALUE('Scenarios'[rtc_net]))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Caixa da competência' = IF([Versão única], CALCULATE(MAX('Management'[total_payment_need]), REMOVEFILTERS('Management'[bridge_group], 'Management'[cash_component], 'Management'[bridge_source], 'Management'[bridge_reason], 'Management'[cash_source], 'Management'[cash_reason])))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Resultado projetado' = IF([Versão única], CALCULATE(MAX('Management'[projected_result]), REMOVEFILTERS('Management'[bridge_group], 'Management'[cash_component], 'Management'[bridge_source], 'Management'[bridge_reason], 'Management'[cash_source], 'Management'[cash_reason])))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Variação relativa' = IF([Versão única], DIVIDE([Variação],CALCULATE(MAX('Management'[result_change_base]), REMOVEFILTERS('Management'[bridge_group], 'Management'[cash_component], 'Management'[bridge_source], 'Management'[bridge_reason], 'Management'[cash_source], 'Management'[cash_reason]))))
+		formatString: 0.00%
+
+	measure 'Efeito do grupo' =
+			VAR Grupo = SELECTEDVALUE('Management'[bridge_group])
+			VAR Delta = MAX('Management'[net_change])
+			RETURN IF([Versão única] && NOT ISBLANK(Grupo) && Grupo <> "RESULT" && NOT ISBLANK(Delta),IF(Grupo = "REVENUE", Delta, -Delta))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Débito RTC' = IF([Cenário publicado], SELECTEDVALUE('Scenarios'[rtc_debit_known]))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Crédito potencial' = IF([Cenário publicado], SELECTEDVALUE('Scenarios'[rtc_credit_potential_known]))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Receita ativa' = IF([Cenário publicado], SELECTEDVALUE('Scenarios'[active_revenue]))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Carga potencial' = DIVIDE([Saldo potencial], [Receita ativa])
+		formatString: 0.00%
+
+	measure Contexto = IF([Versão única], SELECTEDVALUE(Scenarios[coverage_status]), "Escolha um cenário e uma versão gerencial")
+
+	measure 'Resultado base' = IF([Versão única], CALCULATE(MAX('Management'[baseline_result]), REMOVEFILTERS('Management'[bridge_group], 'Management'[cash_component], 'Management'[bridge_source], 'Management'[bridge_reason], 'Management'[cash_source], 'Management'[cash_reason])))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure Variação = IF([Versão única], CALCULATE(MAX('Management'[result_change]), REMOVEFILTERS('Management'[bridge_group], 'Management'[cash_component], 'Management'[bridge_source], 'Management'[bridge_reason], 'Management'[cash_source], 'Management'[cash_reason])))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Receita após deduções' =
+			VAR R = CALCULATE(CALCULATE(MAX('Management'[projected_net]), 'Management'[bridge_group]="REVENUE"), REMOVEFILTERS('Management'[bridge_group], 'Management'[cash_component], 'Management'[bridge_source], 'Management'[bridge_reason], 'Management'[cash_source], 'Management'[cash_reason]))
+			VAR D = CALCULATE(CALCULATE(MAX('Management'[projected_net]), 'Management'[bridge_group]="DEDUCTIONS"), REMOVEFILTERS('Management'[bridge_group], 'Management'[cash_component], 'Management'[bridge_source], 'Management'[bridge_reason], 'Management'[cash_source], 'Management'[cash_reason]))
+			RETURN IF([Versão única] && NOT ISBLANK(R) && NOT ISBLANK(D), R-D)
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure Margem = DIVIDE([Resultado projetado],[Receita após deduções])
+		formatString: 0.00%
+
+	measure 'Economia de custos' = CALCULATE([Efeito do grupo], Management[bridge_group]="COSTS")
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Impacto econômico' = IF(NOT ISBLANK([Variação]), -[Variação])
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure Repassado =
+			VAR P = SELECTEDVALUE('Repasse'[Percentual])
+			VAR I = [Impacto econômico]
+			RETURN IF(NOT ISBLANK(I) && NOT ISBLANK(P), CURRENCY(ROUND(I * P / 100, 2)))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure Absorvido = IF(NOT ISBLANK([Repassado]), [Impacto econômico] - [Repassado])
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure Necessidade =
+			VAR Items = FILTER('Management', NOT ISBLANK('Management'[cash_component]) && 'Management'[cash_component] <> "TOTAL")
+			RETURN IF([Versão única] && COUNTROWS(Items)>0 && COUNTX(Items,'Management'[payment_need])=COUNTROWS(Items),SUMX(Items,'Management'[payment_need]))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Crédito disponível' =
+			VAR Detail = ISINSCOPE('Management'[cash_component])
+			VAR ComponentKey = SELECTEDVALUE('Management'[cash_component])
+			VAR Items = FILTER(CALCULATETABLE('Management', REMOVEFILTERS('Management'[bridge_group], 'Management'[cash_component], 'Management'[bridge_source], 'Management'[bridge_reason], 'Management'[cash_source], 'Management'[cash_reason])),
+			    'Management'[cash_component] IN {"cbs", "ibs_state", "ibs_municipal"}
+			        && (NOT Detail || 'Management'[cash_component] = ComponentKey))
+			RETURN IF([Versão única] && COUNTROWS(Items) = IF(Detail, 1, 3)
+			    && COUNTX(Items, 'Management'[available_credit]) = COUNTROWS(Items), SUMX(Items, 'Management'[available_credit]))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Crédito postergado' =
+			VAR Detail = ISINSCOPE('Management'[cash_component])
+			VAR ComponentKey = SELECTEDVALUE('Management'[cash_component])
+			VAR Items = FILTER(CALCULATETABLE('Management', REMOVEFILTERS('Management'[bridge_group], 'Management'[cash_component], 'Management'[bridge_source], 'Management'[bridge_reason], 'Management'[cash_source], 'Management'[cash_reason])),
+			    'Management'[cash_component] IN {"cbs", "ibs_state", "ibs_municipal"}
+			        && (NOT Detail || 'Management'[cash_component] = ComponentKey))
+			RETURN IF([Versão única] && COUNTROWS(Items) = IF(Detail, 1, 3)
+			    && COUNTX(Items, 'Management'[deferred_credit]) = COUNTROWS(Items), SUMX(Items, 'Management'[deferred_credit]))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Saldo inicial' =
+			VAR Detail = ISINSCOPE('Management'[cash_component])
+			VAR ComponentKey = SELECTEDVALUE('Management'[cash_component])
+			VAR Items = FILTER(CALCULATETABLE('Management', REMOVEFILTERS('Management'[bridge_group], 'Management'[cash_component], 'Management'[bridge_source], 'Management'[bridge_reason], 'Management'[cash_source], 'Management'[cash_reason])),
+			    'Management'[cash_component] IN {"cbs", "ibs_state", "ibs_municipal"}
+			        && (NOT Detail || 'Management'[cash_component] = ComponentKey))
+			RETURN IF([Versão única] && COUNTROWS(Items) = IF(Detail, 1, 3)
+			    && COUNTX(Items, 'Management'[opening_credit]) = COUNTROWS(Items), SUMX(Items, 'Management'[opening_credit]))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Saldo final' =
+			VAR Detail = ISINSCOPE('Management'[cash_component])
+			VAR ComponentKey = SELECTEDVALUE('Management'[cash_component])
+			VAR Items = FILTER(CALCULATETABLE('Management', REMOVEFILTERS('Management'[bridge_group], 'Management'[cash_component], 'Management'[bridge_source], 'Management'[bridge_reason], 'Management'[cash_source], 'Management'[cash_reason])),
+			    'Management'[cash_component] IN {"cbs", "ibs_state", "ibs_municipal"}
+			        && (NOT Detail || 'Management'[cash_component] = ComponentKey))
+			RETURN IF([Versão única] && COUNTROWS(Items) = IF(Detail, 1, 3)
+			    && COUNTX(Items, 'Management'[closing_credit]) = COUNTROWS(Items), SUMX(Items, 'Management'[closing_credit]))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Valor do documento' = IF([Cenário publicado] && HASONEVALUE(Components[nfse_key]) && SELECTEDVALUE(Components[component]) = "cbs" && SELECTEDVALUE(Components[operation_status]) = "ACTIVE", SELECTEDVALUE(Components[document_value]))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Débito por componente' = IF([Cenário publicado], SUM(Components[debit]))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Crédito por componente' =
+			IF([Cenário publicado], SUMX(
+			    FILTER(Components, Components[operation_status] = "ACTIVE" && Components[direction] = "PURCHASE"
+			        && Components[component] IN {"cbs", "ibs_state", "ibs_municipal"}),
+			    COALESCE(Components[credit_potential], Components[regular_credit_potential])
+			))
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Cenário publicado' =
+			VAR RunKey = SELECTEDVALUE('Scenarios'[simulation_run_id])
+			VAR Company = SELECTEDVALUE('Scenarios'[company_cnpj])
+			RETURN NOT ISBLANK(SELECTEDVALUE('Scenarios'[scenario_key])) &&
+			    COUNTROWS(FILTER('Publications', NOT ISBLANK('Publications'[analytical_version_id]) && 'Publications'[simulation_run_id] = RunKey && 'Publications'[company_cnpj] = Company)) > 0
+		isHidden
+
+	measure Publicação = IF([Versão única], "Liberada")
+
+	measure 'Versão compatível' = IF(NOT ISBLANK(SELECTEDVALUE(Publications[analytical_version_id])) && COUNTROWS(Management) > 0, 1)
+
+	measure 'Carga sobre base RTC' = DIVIDE([Saldo potencial], SELECTEDVALUE(Scenarios[rtc_revenue_base]))
+		formatString: 0.00%
+
+	measure 'Variação da receita líquida' =
+			VAR R = CALCULATE([Efeito do grupo], Management[bridge_group]="REVENUE")
+			VAR D = CALCULATE([Efeito do grupo], Management[bridge_group]="DEDUCTIONS")
+			RETURN IF(NOT ISBLANK(R) && NOT ISBLANK(D), R + D)
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure Custos = CALCULATE([Efeito do grupo], Management[bridge_group]="COSTS")
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure Folha = CALCULATE([Efeito do grupo], Management[bridge_group]="PAYROLL")
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure Despesas = CALCULATE([Efeito do grupo], Management[bridge_group]="EXPENSES")
+		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
+
+	measure 'Estado fiscal' = IF([Cenário publicado], SELECTEDVALUE(Scenarios[coverage_status]))
+
+	measure 'Limitação de caixa' =
+			VAR K = SELECTEDVALUE(Management[cash_component])
+			RETURN IF([Versão única] && NOT ISBLANK(K) && K <> "TOTAL", SELECTEDVALUE(Management[cash_reason]))
+
+	measure 'Limitação da ponte' =
+			VAR K = SELECTEDVALUE(Management[bridge_group])
+			RETURN IF([Versão única] && NOT ISBLANK(K) && K <> "RESULT", SELECTEDVALUE(Management[bridge_reason]))
+
+	measure 'Situação do documento' = IF([Cenário publicado] && HASONEVALUE(Components[nfse_key]), SELECTEDVALUE(Components[operation_status]))
+
+	measure 'Situação gerencial' =
+			VAR Economic = NOT ISBLANK([Resultado projetado])
+			VAR Financial = NOT ISBLANK([Caixa da competência])
+			RETURN IF([Versão única], SWITCH(TRUE(),
+			    Economic && Financial, "Disponível",
+			    Economic, "Caixa indisponível",
+			    Financial, "Resultado indisponível",
+			    "Complemento insuficiente"))
+
+	measure 'Motivos da ponte' =
+			VAR Reasons = CALCULATETABLE(VALUES('Management'[bridge_reason]),
+			    REMOVEFILTERS('Management'[bridge_group], 'Management'[cash_component], 'Management'[bridge_source], 'Management'[bridge_reason], 'Management'[cash_source], 'Management'[cash_reason]))
+			RETURN IF([Versão única], CONCATENATEX(FILTER(Reasons, LEN(TRIM('Management'[bridge_reason])) > 0),
+			    'Management'[bridge_reason], ", ", 'Management'[bridge_reason], ASC))
+
+	measure 'Motivos do caixa' =
+			VAR Reasons = CALCULATETABLE(VALUES('Management'[cash_reason]),
+			    REMOVEFILTERS('Management'[bridge_group], 'Management'[cash_component], 'Management'[bridge_source], 'Management'[bridge_reason], 'Management'[cash_source], 'Management'[cash_reason]))
+			RETURN IF([Versão única], CONCATENATEX(FILTER(Reasons, LEN(TRIM('Management'[cash_reason])) > 0),
+			    'Management'[cash_reason], ", ", 'Management'[cash_reason], ASC))
+
+	column simulation_run_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: simulation_run_id
+
+	column scenario_year
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: scenario_year
+
+	column share_ppm
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: share_ppm
+
+	column scenario_key
+		dataType: string
+		summarizeBy: none
+		sourceColumn: scenario_key
+
+	column company_cnpj
+		dataType: string
+		summarizeBy: none
+		sourceColumn: company_cnpj
+
+	column competence
+		dataType: string
+		summarizeBy: none
+		sourceColumn: competence
+
+	column batch_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: batch_id
+
+	column catalog_sha256
+		dataType: string
+		summarizeBy: none
+		sourceColumn: catalog_sha256
+
+	column version
+		dataType: string
+		summarizeBy: none
+		sourceColumn: version
+
+	column fiscal_sha256
+		dataType: string
+		summarizeBy: none
+		sourceColumn: fiscal_sha256
+
+	column active_operations
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: active_operations
+
+	column cancelled_operations
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: cancelled_operations
+
+	column coverage_status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: coverage_status
+
+	column coverage_reasons_json
+		dataType: string
+		summarizeBy: none
+		sourceColumn: coverage_reasons_json
+
+	column legacy_pis_observed
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: legacy_pis_observed
+
+	column legacy_cofins_observed
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: legacy_cofins_observed
+
+	column legacy_iss_observed
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: legacy_iss_observed
+
+	column legacy_pis_projected
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: legacy_pis_projected
+
+	column legacy_cofins_projected
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: legacy_cofins_projected
+
+	column legacy_iss_projected
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: legacy_iss_projected
+
+	column rtc_debit_known
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: rtc_debit_known
+
+	column rtc_credit_potential_known
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: rtc_credit_potential_known
+
+	column rtc_credit_appropriable_known
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: rtc_credit_appropriable_known
+
+	column rtc_net
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: rtc_net
+
+	column test_relief_assumed
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: test_relief_assumed
+
+	column active_revenue
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: active_revenue
+
+	column active_purchases
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: active_purchases
+
+	column rtc_revenue_base
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: rtc_revenue_base
+
+	column rtc_debit
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: rtc_debit
+
+	column rtc_net_potential
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: rtc_net_potential
+
+	column potential_coverage_status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: potential_coverage_status
+
+	column potential_coverage_reasons
+		dataType: string
+		summarizeBy: none
+		sourceColumn: potential_coverage_reasons
+
+	partition Scenarios = entity
+		mode: directLake
+		source
+			entityName: impact_scenarios
+			schemaName: gold
+			expressionSource: Source
+

@@ -1,0 +1,415 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
+  "name": "0a1f8cec6f34962d6aaf",
+  "position": {
+    "x": 24,
+    "y": 380,
+    "width": 1392,
+    "height": 356,
+    "z": 10000,
+    "tabOrder": 10000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "visualContainerObjects": {
+      "background": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "color": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
+                    }
+                  }
+                }
+              }
+            },
+            "transparency": {
+              "expr": {
+                "Literal": {
+                  "Value": "0D"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Rastreabilidade fiscal   /   Valor da nota apenas na linha CBS de cada operação ativa'"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "11D"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#122D40'"
+                    }
+                  }
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "scenario_year"
+                }
+              },
+              "queryRef": "Scenarios.scenario_year",
+              "nativeQueryRef": "Ano",
+              "displayName": "Ano"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "share_ppm"
+                }
+              },
+              "queryRef": "Scenarios.share_ppm",
+              "nativeQueryRef": "Simples • ppm",
+              "displayName": "Simples • ppm"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Components"
+                    }
+                  },
+                  "Property": "direction"
+                }
+              },
+              "queryRef": "Components.direction",
+              "nativeQueryRef": "Fluxo",
+              "displayName": "Fluxo"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "Situação do documento"
+                }
+              },
+              "queryRef": "Scenarios.Situação do documento",
+              "nativeQueryRef": "Situação",
+              "displayName": "Situação"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Components"
+                    }
+                  },
+                  "Property": "service_code"
+                }
+              },
+              "queryRef": "Components.service_code",
+              "nativeQueryRef": "Serviço",
+              "displayName": "Serviço"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Components"
+                    }
+                  },
+                  "Property": "component"
+                }
+              },
+              "queryRef": "Components.component",
+              "nativeQueryRef": "Tributo",
+              "displayName": "Tributo"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "Valor do documento"
+                }
+              },
+              "queryRef": "Scenarios.Valor do documento",
+              "nativeQueryRef": "Valor do documento",
+              "displayName": "Valor do documento"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "Débito por componente"
+                }
+              },
+              "queryRef": "Scenarios.Débito por componente",
+              "nativeQueryRef": "Débito por componente",
+              "displayName": "Débito por componente"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "Crédito por componente"
+                }
+              },
+              "queryRef": "Scenarios.Crédito por componente",
+              "nativeQueryRef": "Crédito por componente",
+              "displayName": "Crédito por componente"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Components"
+                    }
+                  },
+                  "Property": "classification"
+                }
+              },
+              "queryRef": "Components.classification",
+              "nativeQueryRef": "Classificação",
+              "displayName": "Classificação"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Components"
+                    }
+                  },
+                  "Property": "reason"
+                }
+              },
+              "queryRef": "Components.reason",
+              "nativeQueryRef": "Limitação",
+              "displayName": "Limitação"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Components"
+                    }
+                  },
+                  "Property": "nfse_key"
+                }
+              },
+              "queryRef": "Components.nfse_key",
+              "nativeQueryRef": "Chave NFS-e",
+              "displayName": "Chave NFS-e"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Components"
+                    }
+                  },
+                  "Property": "efd_record_id"
+                }
+              },
+              "queryRef": "Components.efd_record_id",
+              "nativeQueryRef": "Registro EFD",
+              "displayName": "Registro EFD"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Components"
+                    }
+                  },
+                  "Property": "source_sha256"
+                }
+              },
+              "queryRef": "Components.source_sha256",
+              "nativeQueryRef": "Hash da fonte",
+              "displayName": "Hash da fonte"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "company_cnpj"
+                }
+              },
+              "queryRef": "Scenarios.company_cnpj",
+              "nativeQueryRef": "Empresa • CNPJ",
+              "displayName": "Empresa • CNPJ"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "competence"
+                }
+              },
+              "queryRef": "Scenarios.competence",
+              "nativeQueryRef": "Competência",
+              "displayName": "Competência"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "simulation_run_id"
+                }
+              },
+              "queryRef": "Scenarios.simulation_run_id",
+              "nativeQueryRef": "Simulação",
+              "displayName": "Simulação"
+            }
+          ]
+        }
+      }
+    },
+    "objects": {
+      "total": [
+        {
+          "properties": {
+            "totals": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "grid": [
+        {
+          "properties": {
+            "rowPadding": {
+              "expr": {
+                "Literal": {
+                  "Value": "5D"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "columnHeaders": [
+        {
+          "properties": {
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#006E69'"
+                    }
+                  }
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "10D"
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

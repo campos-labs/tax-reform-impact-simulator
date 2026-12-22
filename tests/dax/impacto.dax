@@ -1,0 +1,13 @@
+-- Comparar com a Gold no recorte sintético de 2033, Simples 0%.
+-- Duas versões, mesmo potencial de 21693 e resultado de 57475. Caixa 21993 e 21493.
+EVALUATE
+CALCULATETABLE(
+    SUMMARIZECOLUMNS(
+        Scenarios[simulation_run_id], Publications[analytical_version_id],
+        "Saldo", [Saldo potencial], "Apropriável", [Saldo apropriável],
+        "Receita líquida", [Receita após deduções], "Resultado", [Resultado projetado],
+        "Margem", [Margem], "Variação", [Variação relativa], "Caixa", [Caixa da competência],
+        "Repasse", [Repassado], "Residual", [Absorvido]
+    ),
+    Scenarios[scenario_year] = 2033, Scenarios[share_ppm] = 0, Repasse[Percentual] = 50
+)

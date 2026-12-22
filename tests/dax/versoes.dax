@@ -1,0 +1,9 @@
+-- Compare o resultado com a consulta SQL do guia Fabric. Mantenha os nulos.
+EVALUATE
+SUMMARIZECOLUMNS(
+    Scenarios[scenario_key], Publications[analytical_version_id],
+    "Publicada", [Publicação], "Potencial", [Saldo potencial],
+    "Apropriável", [Saldo apropriável], "Projetado", [Resultado projetado],
+    "Caixa", [Caixa da competência], "Débito", [Débito RTC],
+    "Crédito", [Crédito potencial]
+)

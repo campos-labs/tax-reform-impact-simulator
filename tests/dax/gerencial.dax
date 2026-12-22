@@ -1,0 +1,11 @@
+-- Massa de referência com duas versões. Esperados 18 pares distintos, 16 insuficientes.
+-- Em 2033 / 500000, conferir GROUP_MISSING e OPENING_MISSING e valores nulos.
+-- Em 2033 / 0, resultado 57475 e necessidades 21993 e 21493, sem total entre versões.
+EVALUATE
+SUMMARIZECOLUMNS(
+    Scenarios[simulation_run_id], Scenarios[scenario_year], Scenarios[share_ppm],
+    Publications[analytical_version_id],
+    "status", [Situação gerencial],
+    "bridge", [Motivos da ponte], "cash", [Motivos do caixa],
+    "result", [Resultado projetado], "need", [Caixa da competência]
+)

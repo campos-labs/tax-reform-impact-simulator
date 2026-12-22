@@ -151,3 +151,73 @@ Em 2026, `test_relief=true` zera apenas a necessidade RTC, `false` aplica o cál
 ### Conferência e comparação
 
 Em 2033 com fração zero, os exemplos produzem resultado de R$ 55.000 na base e R$ 57.475 no cenário. A variação monetária é projetado menos base, R$ 2.475. Calcule o percentual por `result_change / result_change_base`, equivalente a 4,5%. O denominador só existe com os dois resultados disponíveis e base positiva. Aplique o mesmo critério ao comparar cenários de caixa com cobertura completa. Em 2033, o caixa estimado soma R$ 21.993 após descontar R$ 200 de saldo inicial e postergar R$ 500 de crédito da CBS sobre os R$ 21.693 de saldo potencial.
+
+## Power BI
+
+O modelo `impact_model` e o relatório `impact_report` atendem ao mesmo workspace do Notebook. O relatório tem cinco abas. Selecione empresa, competência, simulação, ano, fração do Simples em partes por milhão e versão gerencial. A fração 500.000 equivale a 50%. Compare versões na tabela e escolha uma só para os cartões. Campo vazio pode sinalizar cobertura insuficiente ou seleção ambígua. Confira as limitações na abertura por tributo e em Evidências.
+
+O saldo potencial é uma hipótese. O saldo apropriável exige evidência. Débito e crédito conhecidos podem ser parciais. Carga potencial divide saldo potencial pela receita ativa. Margem divide resultado projetado pela receita projetada após deduções. O impacto econômico inverte o sinal da variação do resultado, portanto benefício tem sinal negativo. O repasse aplica o percentual inteiro ao impacto, arredonda em centavos e atribui o residual à absorção. A sensibilidade mantém as premissas fiscais.
+
+### Operação e recuperação
+
+1. Em desenvolvimento, execute primeiro `PREVIEW_ANALYSIS` e confirme a revisão com `EXECUTE_ANALYSIS`. O refresh só começa depois de publicar a análise e conferir o manifesto, o conjunto cenário/documento/tributo, a origem e as combinações da ponte e do caixa. Uma versão nova entra no catálogo por append. Repetições conferem a publicação existente.
+2. Na primeira implantação, aguarde a sincronização SQL das cinco tabelas físicas, inclusive `gold.bi_publications` e `gold.bi_access` (crie a última conforme abaixo). Se necessário, atualize os metadados do endpoint. Implante o modelo e faça o primeiro enquadramento. Confira `EVALUATE TABLETRAITS()` para as cinco origens do Lakehouse, sem fallback. A tabela de parâmetros Repasse é calculada localmente.
+3. Verifique `status`, `bi_status`, `bi_stage` e `bi_refresh_id` em Registrar resultado. Sucesso do Pipeline ou da Gold sozinho é insuficiente. Apenas `AVAILABLE` confirma a atualização e a conferência de origem, contagens, chaves de cenário, integridade gerencial e cinco medidas da versão solicitada (crédito potencial conhecido, saldo potencial, saldo apropriável, resultado projetado e necessidade de caixa). O operador precisa poder consultar e atualizar o modelo.
+4. Use `bi_reason` no diagnóstico. `MODEL_NOT_RECONCILED` pede conferir os valores DAX, as chaves, os nulos e a origem. `CHECK_REFRESH_HISTORY` pede conferir o histórico do serviço antes de repetir. Uma publicação da Gold pode terminar com `status=COMPLETED` e `bi_status=FAILED`. Após falha em RELEASE, corrija o motivo e repita a execução confirmada. Para uma versão liberada, use `MODO=REFRESH_BI`, `SIMULACAO_ID`, `VERSAO_ANALITICA_ID` e `JUSTIFICATIVA`. Esse caminho lê novamente as projeções e o catálogo, sem CSV ou recálculo. Em timeout confira primeiro o histórico do modelo, pois uma requisição aceita pode continuar. Erro DAX após refresh exige investigação e nova conferência. Não há reversão automática do enquadramento já concluído.
+5. No portal, em Configurações do modelo → Atualização, desative [Keep your Direct Lake data up to date](https://learn.microsoft.com/en-us/fabric/fundamentals/direct-lake-how-it-works). Confira após reimplantar. Evite atualizações paralelas externas ao fluxo. A trava não controla uma chamada independente ao serviço.
+
+### Segurança e reimplantação
+
+Antes de implantar o modelo, crie no Lakehouse de destino a tabela Delta vazia com Spark SQL. Somente o responsável pela segurança deve administrar os vínculos. Não copie autorizações entre ambientes.
+
+```sql
+CREATE TABLE IF NOT EXISTS gold.bi_access (user_object_id STRING, company_cnpj STRING, user_upn STRING) USING DELTA
+```
+
+Para a instalação anterior com duas colunas, execute uma vez `ALTER TABLE gold.bi_access ADD COLUMNS (user_upn STRING)` e confira a coluna no endpoint antes de atualizar o modelo. Vínculos sem UPN permanecem bloqueados. Não recrie a tabela.
+
+Valide no Entra o Object ID (UUID) e o UPN completo atual da mesma conta interna. Grave ambos em minúsculas com o CNPJ canônico de 14 caracteres. Use somente uma linha por identidade e empresa. Rejeite conflitos entre UUID e UPN antes de gravar. O UPN é o login de diretório, que pode diferir do endereço de email.
+
+No ambiente testado, `USEROBJECTID()` devolveu o UPN na sessão real e na API. Exigimos correspondência exata de `USERPRINCIPALNAME()` com o UPN cadastrado. Se o serviço informar um UUID, ele também precisa coincidir. Quando só há UPN, o modelo não verifica o UUID no diretório em tempo real. **Antes de renomear, excluir ou reutilizar um login**, suspenda o acesso, remova os vínculos antigos, atualize o modelo e comprove a negativa. Só então autorize a nova identidade após reconferência no Entra. Não use esse fluxo para contas convidadas ou logins reciclados sem controle de ciclo de vida.
+
+ Não versione identidades. A função única Gestor filtra Access pela identidade. Publications e Scenarios verificam diretamente o vínculo da empresa com o usuário. Scenarios exige também uma versão liberada para a empresa e execução. Uma consulta a Publications dentro do predicado de Scenarios, sozinha, não garantiu a restrição por usuário no teste do serviço. Sem vínculo, espere zero linhas de negócio. Não acumule papéis que ampliem a leitura.
+
+**Troca de empresa ou revogação**
+
+1. Suspenda o acesso efetivo pelo serviço, inclusive por grupos, aplicativos e permissões diretas. Confirme a negativa em sessão separada antes de prosseguir. Não suponha propagação imediata. Coordene com os operadores para evitar refresh concorrente.
+2. Valide a lista completa de empresas do usuário, sem duplicatas nem campos vazios. Substitua seus vínculos em uma transação Delta com `replaceWhere` limitado ao UUID validado. Para revogação total use um único DELETE filtrado. Confira o conjunto gravado e a preservação dos demais usuários.
+3. Toda gravação confirmada pode entrar no próximo refresh completo, inclusive em `REFRESH_BI` de outra versão. O refresh seletivo com `objects: [{"table":"Access"}]` é experimental. A alteração Delta por si só não comprova revogação no modelo.
+4. Confira os vínculos enquadrados com operador autorizado. Em caso de falha ou atraso mantenha o bloqueio. Para troca, só então restabeleça a leitura restrita e teste isoladamente a empresa permitida e a anterior. Para revogação mantenha a negativa.
+5. Em divergência DAX após refresh concluído, suspenda o consumo afetado, preserve o ID da atualização, confronte as chaves e medidas com a Gold e corrija a causa. Repita `REFRESH_BI`, confira `AVAILABLE` e valide novamente o isolamento antes de liberar o consumo.
+
+A consulta `gerencial.dax` confere situações e motivos por cenário e versão, inclusive quando todas as medidas financeiras são nulas.
+
+- Configure [identidade fixa](https://learn.microsoft.com/en-us/fabric/get-started/direct-lake-fixed-identity) com SSO desativado e leitura mínima das cinco tabelas. Consumidor pelo relatório ou App, sem função no workspace, Build ou acesso direto às fontes.
+- Em outro workspace de teste, confira o Lakehouse e o Environment do Notebook, o ID do Notebook no Pipeline, servidor e banco SQL em `definition/expressions.tmdl`, conexão fixa, vínculo relativo em `definition.pbir` e papéis. O Notebook procura `impact_model` no workspace atual e confronta as cinco URIs com o Lakehouse local. Use um conjunto distinguível no destino e confirme a ausência dos dados de origem.
+- Antes de conceder uma empresa, rode [sem_autorizacao.dax](../tests/dax/sem_autorizacao.dax) no contexto do consumidor de teste com a função Gestor, por exemplo via `executeQueries` com `impersonatedUserName`. Confirme a identidade efetiva com `USERPRINCIPALNAME()` e exija oito zeros. Compartilhe sem incluir filtros do operador. Em sessão separada, redefina para o padrão, abra as listas de empresa, simulação e versão e confira Evidências. Cartões vazios não comprovam isolamento.
+- Com outro usuário, teste duas empresas e uma identidade sem autorização. Verifique seletores, consultas a fatos, exportações resumidas e navegação. Confirme a negativa no SQL, OneLake e refresh. Repita com interrupções após componentes, cenários e segunda versão, inclusive durante refresh manual. Apenas versões liberadas devem ser acessíveis. Administradores podem acessar linhas físicas fora da RLS.
+- Reexecute as [consultas DAX](../tests/dax) com dados sintéticos. Compare `versoes.dax` por chave ao SQL abaixo, mantendo nulos. Em `repasse.dax` as 808 linhas devem reconciliar as parcelas ou preservar a ausência. Em `grupos.dax` a contagem permanece 13 apesar do grupo ausente.
+
+```sql
+SELECT s.scenario_key, p.analytical_version_id, MAX(s.rtc_net_potential) potencial,
+ MAX(s.rtc_net) apropriavel, MAX(m.projected_result) projetado, MAX(m.total_payment_need) caixa,
+ MAX(s.rtc_debit_known) debito, MAX(s.rtc_credit_potential_known) credito
+FROM gold.bi_publications p
+JOIN gold.impact_scenarios s ON s.simulation_run_id=p.simulation_run_id AND s.company_cnpj=p.company_cnpj
+JOIN gold.impact_management m ON m.scenario_key=s.scenario_key AND m.analytical_version_id=p.analytical_version_id
+GROUP BY s.scenario_key,p.analytical_version_id
+```
+
+### Primeira carga em outro workspace
+
+1. Mantenha o destino privado. Após sincronizar o Git, verifique as bibliotecas **publicadas** do Environment. Se as wheels estiverem somente em preparação, publique e aguarde a conclusão.
+2. Antes de executar cada Notebook, confira o Environment, o workspace e o Lakehouse padrão, inclusive a lista de Lakehouses conhecidos. Na reimplantação de teste, o Environment mudou automaticamente e os três Notebooks conservaram o Lakehouse original.
+3. Antes de consultar ou atualizar o modelo, confira o servidor e o banco SQL efetivos. Na prova, ambos continuaram apontando para a origem. Corrija no destino, releia as referências e configure a conexão fixa local. Não envie ao Git compartilhado os identificadores ajustados para o teste. Repita as conferências após nova sincronização.
+4. Carregue apenas uma empresa sintética distinguível no destino, com `bi_access` inicialmente vazia. Confira as cinco URIs de `TABLETRAITS()`, a ausência de fallback e o conjunto de empresas, versões e vínculos. Confira também o relatório e o Pipeline antes de liberar o acesso.
+5. Com duas empresas publicadas e um único vínculo, execute [isolamento.dax](../tests/dax/isolamento.dax) sob Gestor. As cinco contagens devem ser zero. Uma sessão sem dados também passa nesse teste. Confirme o CNPJ esperado com [empresa_autorizada.dax](../tests/dax/empresa_autorizada.dax) e confira seletores e exportação resumida sem filtros na sessão real. Para testar a liberação separadamente, interrompa a publicação de uma nova versão da **empresa autorizada**.
+
+### Conferência dos visuais
+
+Execute [credito.dax](../tests/dax/credito.dax) para conferir cartão e componentes. Nas compras ativas de CBS e IBS, o valor integral tem precedência. Quando ele falta, a parcela regular documenta o valor conhecido. Com ambos ausentes, mantenha a lacuna. Na massa de exemplo a 50% do Simples, o conhecido soma R$ 4.828,70 em 2029 e R$ 12.404,00 em 2033. Nos dois casos o saldo potencial continua indisponível.
+
+Execute [caixa.dax](../tests/dax/caixa.dax) para comparar as versões. Os saldos e créditos consideram apenas os três componentes RTC. A necessidade inclui também PIS, Cofins e ISS. As linhas sem aplicação não equivalem a zero. Os cartões preservam o total da versão ao filtrar o detalhe. Em Evidências, use a tabela de contexto para exportar identificação, métricas e motivos por versão. Confira o arquivo efetivamente exportado com o perfil de consumo.

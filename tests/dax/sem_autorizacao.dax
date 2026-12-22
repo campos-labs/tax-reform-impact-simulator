@@ -1,0 +1,13 @@
+-- Executar sob Gestor sem vínculo, nunca como administrador sem representação.
+-- Todas as contagens devem ser zero, inclusive as listas dos seletores.
+EVALUATE
+ROW(
+    "Empresas", COALESCE(COUNTROWS(VALUES(Scenarios[company_cnpj])), 0),
+    "Execucoes", COALESCE(COUNTROWS(VALUES(Scenarios[simulation_run_id])), 0),
+    "Versoes", COALESCE(COUNTROWS(VALUES(Publications[analytical_version_id])), 0),
+    "Cenarios", COALESCE(COUNTROWS(Scenarios), 0),
+    "Componentes", COALESCE(COUNTROWS(Components), 0),
+    "Publicacoes", COALESCE(COUNTROWS(Publications), 0),
+    "Gerencial", COALESCE(COUNTROWS(Management), 0),
+    "Vinculos", COALESCE(COUNTROWS('Access'), 0)
+)

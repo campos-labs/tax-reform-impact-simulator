@@ -1,4 +1,4 @@
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from dataclasses import replace
 from hashlib import sha256
 import json
@@ -38,12 +38,46 @@ def pipeline(tmp_path, fiscal_simulation, monkeypatch):
             tmp_path, None, params.get("lock", lambda **kw: nullcontext()),
             mode="EXECUTE_ANALYSIS" if review else "PREVIEW_ANALYSIS", actor="Operador",
             review_id=review, reason="Teste de premissas", run_id=sim.run_id,
-            bridge_path="bridge.csv", cash_path="cash.csv",
+            bridge_path="bridge.csv", cash_path="cash.csv", bi_context=params.get("bi_context"),
         )
 
     monkeypatch.setattr(operation, "read_projection", read)
     monkeypatch.setattr(operation, "publish_projection", publish)
     return invoke, published
+
+
+def test_refresh_under_writer_and_independent_retry(pipeline, tmp_path, monkeypatch):
+    invoke, published = pipeline
+    events = []
+
+    @contextmanager
+    def writer(**kwargs):
+        events.append("start")
+        yield
+        events.append("stop")
+
+    def refresh(spark, context, token, run_id, version, *, release):
+        assert version in published
+        events.append("release" if release else "verify")
+        return {"bi_status": "FAILED" if release else "AVAILABLE"}
+
+    monkeypatch.setattr(operation, "refresh_bi", refresh)
+    args = {"bi_context": ({}, None), "lock": writer}
+    review = invoke(**args)["review_id"]
+    assert not events
+    first = invoke(review, **args)
+    assert first["status"] == "COMPLETED" and first["bi_status"] == "FAILED"
+    assert events == ["start", "release", "stop"]
+    (tmp_path / "cash.csv").write_bytes(b"invalid")
+    assert invoke(review, **args)["status"] == "REJECTED"
+    monkeypatch.setattr(operation, "read_projection", lambda *a: pytest.fail("Recalculou"))
+    retry = operation.run_analysis(
+        tmp_path, None, writer, mode="REFRESH_BI", actor="Operador", reason="Retomar",
+        run_id=first["simulation_run_id"], version_id=first["analytical_version_id"],
+        bi_context=args["bi_context"],
+    )
+    assert retry["status"] == "COMPLETED" and retry["bi_status"] == "AVAILABLE"
+    assert events == ["start", "release", "stop", "start", "verify", "stop"]
 
 
 def test_review_and_independent_history(pipeline, tmp_path):
