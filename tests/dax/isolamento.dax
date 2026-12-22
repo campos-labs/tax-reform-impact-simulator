@@ -1,0 +1,19 @@
+-- Executar como Gestor, sem seletores. Esperados cinco zeros.
+-- Conferir também empresa_autorizada.dax para detectar bloqueio indevido ou empresa errada.
+EVALUATE
+VAR Empresas = DISTINCT('Access'[company_cnpj])
+VAR Liberacoes = SUMMARIZE(Publications, Publications[company_cnpj], Publications[simulation_run_id])
+VAR Execucoes = SUMMARIZE(Scenarios, Scenarios[company_cnpj], Scenarios[simulation_run_id])
+VAR Cenarios = SUMMARIZE(Scenarios, Scenarios[simulation_run_id], Scenarios[scenario_key])
+VAR Documentos = SUMMARIZE(Components, Components[simulation_run_id], Components[scenario_key])
+VAR Gerencial = SUMMARIZE(Management, Management[simulation_run_id], Management[scenario_key])
+VAR Versoes = SUMMARIZE(Management, Management[simulation_run_id], Management[analytical_version_id])
+VAR Publicadas = SUMMARIZE(Publications, Publications[simulation_run_id], Publications[analytical_version_id])
+RETURN
+ROW(
+    "Empresa sem acesso", COALESCE(COUNTROWS(EXCEPT(DISTINCT(Publications[company_cnpj]), Empresas)), 0),
+    "Execução sem liberação", COALESCE(COUNTROWS(EXCEPT(Execucoes, Liberacoes)), 0),
+    "Documento sem cenário", COALESCE(COUNTROWS(EXCEPT(Documentos, Cenarios)), 0),
+    "Gerencial sem cenário", COALESCE(COUNTROWS(EXCEPT(Gerencial, Cenarios)), 0),
+    "Versão sem publicação", COALESCE(COUNTROWS(EXCEPT(Versoes, Publicadas)), 0)
+)

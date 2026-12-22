@@ -208,6 +208,14 @@ JOIN gold.impact_management m ON m.scenario_key=s.scenario_key AND m.analytical_
 GROUP BY s.scenario_key,p.analytical_version_id
 ```
 
+### Primeira carga em outro workspace
+
+1. Mantenha o destino privado. Após sincronizar o Git, verifique as bibliotecas **publicadas** do Environment. Se as wheels estiverem somente em preparação, publique e aguarde a conclusão.
+2. Antes de executar cada Notebook, confira o Environment, o workspace e o Lakehouse padrão, inclusive a lista de Lakehouses conhecidos. Na reimplantação de teste, o Environment mudou automaticamente e os três Notebooks conservaram o Lakehouse original.
+3. Antes de consultar ou atualizar o modelo, confira o servidor e o banco SQL efetivos. Na prova, ambos continuaram apontando para a origem. Corrija no destino, releia as referências e configure a conexão fixa local. Não envie ao Git compartilhado os identificadores ajustados para o teste. Repita as conferências após nova sincronização.
+4. Carregue apenas uma empresa sintética distinguível no destino, com `bi_access` inicialmente vazia. Confira as cinco URIs de `TABLETRAITS()`, a ausência de fallback e o conjunto de empresas, versões e vínculos. Confira também o relatório e o Pipeline antes de liberar o acesso.
+5. Com duas empresas publicadas e um único vínculo, execute [isolamento.dax](../tests/dax/isolamento.dax) sob Gestor. As cinco contagens devem ser zero. Uma sessão sem dados também passa nesse teste. Confirme o CNPJ esperado com [empresa_autorizada.dax](../tests/dax/empresa_autorizada.dax) e confira seletores e exportação resumida sem filtros na sessão real. Para testar a liberação separadamente, interrompa a publicação de uma nova versão da **empresa autorizada**.
+
 ### Conferência dos visuais
 
 Execute [credito.dax](../tests/dax/credito.dax) para conferir cartão e componentes. Nas compras ativas de CBS e IBS, o valor integral tem precedência. Quando ele falta, a parcela regular documenta o valor conhecido. Com ambos ausentes, mantenha a lacuna. Na massa de exemplo a 50% do Simples, o conhecido soma R$ 4.828,70 em 2029 e R$ 12.404,00 em 2033. Nos dois casos o saldo potencial continua indisponível.
