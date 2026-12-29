@@ -146,7 +146,20 @@ Para `cbs`, `ibs_state` e `ibs_municipal`, informe `opening_credit` (saldo credo
 2. O crédito usado é o menor entre o débito exigível e a soma do saldo inicial com o disponível.
 3. A necessidade é o débito exigível menos o usado. O saldo final é a soma do inicial com o disponível menos o usado. Transporte o postergado separadamente do saldo final.
 
-Em 2026, `test_relief=true` zera apenas a necessidade RTC, `false` aplica o cálculo e a ausência da condição mantém a necessidade RTC indeterminada. PIS e Cofins usam o valor a recolher já apurado na EFD em 2026, sem novo desconto de créditos. Para `iss` em 2026 e 2029, informe somente `iss_payable` e a origem, além da chave. O ISS observado não comprova pagamento. A linha `TOTAL` exige a necessidade de todos os componentes, sem compensação cruzada.
+Em 2026, a dispensa zera a necessidade RTC sem gerar saldo credor. Havendo necessidade positiva sem dispensa, o total exige comprovação do recolhimento e da [compensação do art. 348](../docs/CAIXA.md). O cálculo parte da EFD líquida. Para ISS em 2026, 2027 e 2029 informe somente `iss_payable` e a origem, além da chave. O ISS observado não comprova pagamento.
+
+### Transição de 2027
+
+1. Antes da sincronização, interrompa publicações concorrentes e confira o esquema no Spark. Para uma tabela preexistente sem **ambas** as colunas, execute uma vez em Spark SQL no Lakehouse de destino:
+
+   ```sql
+   ALTER TABLE gold.impact_scenarios ADD COLUMNS (scenario_date STRING, tax_phase STRING)
+   ```
+
+   Se ambas já existem como STRING, pule o comando. Em caso de esquema parcial ou tipo divergente, interrompa e confira a origem. Uma instalação nova cria o esquema completo. Preserve as linhas históricas. As duas colunas recebem valores somente para 2027. As datas dos demais anos continuam em `simulation_runs.assumptions_json`.
+2. Confirme a visibilidade das colunas no SQL Endpoint antes do modelo. Confira a conexão fixa, RLS, atualização automática desativada e as cinco origens Direct Lake. Publique a wheel no Environment e use uma sessão nova.
+3. Gere os [lotes separados de dezembro](../docs/NFSE.md). Em cada pasta o gerador grava os arquivos de premissas `scenarios_2027_feb.json` e `scenarios_2027_mar.json` com chaves remapeadas. Use competência `2026-12`, a mesma empresa e uma revisão por arquivo. O CSV opcional de fornecedores exige a coluna adicional `scenario_date` nas linhas de 2027. O JSON de exemplo já inclui fornecedores.
+4. Repita PREVIEW e EXECUTE para cada data, depois PREVIEW_ANALYSIS e EXECUTE_ANALYSIS por simulação. Comprove a reutilização do lote e identidades distintas. Confira na exportação de Evidências a data, fase, empresa e competência. Para 0% no Simples espere saldo potencial RTC zero no teste e R$ 8.134,86 em março. Sem complementos gerenciais, resultado e caixa ficam indisponíveis.
 
 ### Conferência e comparação
 

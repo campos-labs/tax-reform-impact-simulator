@@ -84,7 +84,9 @@ table Scenarios
 
 	measure Necessidade =
 			VAR Items = FILTER('Management', NOT ISBLANK('Management'[cash_component]) && 'Management'[cash_component] <> "TOTAL")
-			RETURN IF([Versão única] && COUNTROWS(Items)>0 && COUNTX(Items,'Management'[payment_need])=COUNTROWS(Items),SUMX(Items,'Management'[payment_need]))
+			RETURN IF(ISINSCOPE('Management'[cash_component]),
+			    IF([Versão única] && COUNTROWS(Items)=1, MAXX(Items,'Management'[payment_need])),
+			    [Caixa da competência])
 		formatString: "R$" #,##0.00;-"R$" #,##0.00;"R$" 0.00
 
 	measure 'Crédito disponível' =
@@ -247,6 +249,16 @@ table Scenarios
 		dataType: string
 		summarizeBy: none
 		sourceColumn: version
+
+	column scenario_date
+		dataType: string
+		summarizeBy: none
+		sourceColumn: scenario_date
+
+	column tax_phase
+		dataType: string
+		summarizeBy: none
+		sourceColumn: tax_phase
 
 	column fiscal_sha256
 		dataType: string
