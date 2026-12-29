@@ -47,4 +47,3 @@ Com o perfil offline, envie a `POST /api/calculadora/observabilidade/regime-gera
 ```
 
 O retorno simulado para a base de R$ 10.000,00 contém R$ 1.040,00, R$ 5,00 e R$ 5,00. A comparação valida a aritmética sobre base e taxas fornecidas. A vigência e a obrigação de destaque vêm das fontes normativas acima.
-

@@ -140,4 +140,3 @@ def test_only_supported_projection_assumptions(fiscal_batch):
     scenario["operations"][supply.nfse_key].update(simple_credit={"cbs": "1"}, simple_credit_source="Hipótese")
     with pytest.raises(ValueError, match="destaque de teste"):
         simulate(fiscal_batch, config)
-
