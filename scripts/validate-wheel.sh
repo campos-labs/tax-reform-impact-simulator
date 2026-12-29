@@ -14,6 +14,7 @@ mkdir -p "$work/input/nfse_nacional" "$work/run"
 cp examples/data/efd_contribuicoes_reference.txt "$work/input/"
 cp examples/data/nfse_nacional/*.xml "$work/input/nfse_nacional/"
 cp tests/wheel_smoke.py "$work/"
+uv run --locked python scripts/nfse_december.py "$work/december"
 
 cd "$work/run"
 uv venv --python "$python_version" "$work/venv"
@@ -23,4 +24,4 @@ test -f "$1"
 sha256sum "$1"
 uv pip install --python "$work/venv/bin/python" \
   --constraints "$work/runtime-constraints.txt" "$1"
-"$work/venv/bin/python" -I "$work/wheel_smoke.py" "$work/input"
+"$work/venv/bin/python" -I "$work/wheel_smoke.py" "$work/input" --december "$work/december"

@@ -53,7 +53,8 @@ def read_fiscal_lot(files_root, folder, company, competence):
 
 def _include_suppliers(config, contents):
     reader = csv.DictReader(StringIO(contents.decode("utf-8-sig")))
-    if set(reader.fieldnames or []) != SUPPLIER_FIELDS or len(reader.fieldnames) != len(SUPPLIER_FIELDS):
+    fields = reader.fieldnames or []
+    if set(fields) not in (SUPPLIER_FIELDS, SUPPLIER_FIELDS | {"scenario_date"}) or len(fields) != len(set(fields)):
         raise ValueError("Cabeçalho inválido no CSV de complementos por fornecedor.")
     scenarios = {scenario["date"][:4]: scenario for scenario in config["scenarios"]}
     for row in reader:
@@ -61,6 +62,9 @@ def _include_suppliers(config, contents):
             raise ValueError("Complemento de fornecedor incompleto.")
         if row["ano"] not in scenarios or row["elegivel"].lower() not in {"true", "false"}:
             raise ValueError("Ano ou elegibilidade incompatível no complemento de fornecedor.")
+        day = row.get("scenario_date")
+        if (row["ano"] == "2027" or day) and day != scenarios[row["ano"]]["date"]:
+            raise ValueError("scenario_date deve coincidir com a data da projeção do fornecedor.")
         company = normalize_cnpj(row["cnpj"])
         suppliers = scenarios[row["ano"]].setdefault("suppliers", {})
         if company in suppliers:
@@ -138,6 +142,9 @@ def run_operation(files_root, spark, lock, *, mode, folder, company, competence,
                 except ValueError as error:
                     response["simulation_error"] = str(error)
                 else:
+                    from .transition import periods
+
+                    response["projection_periods"] = list(periods(response["effective_assumptions"]).values())
                     review = str(uuid4())
                     response.update(status="READY", review_id=review)
                     _write_json(directory / "reviews" / f"{review}.json", response | {"signature": prepared.signature})

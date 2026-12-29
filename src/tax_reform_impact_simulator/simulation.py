@@ -10,15 +10,17 @@ import json
 
 from .rtc_rules import COMPONENTS, ZERO, Rule, fiscal_amount, money, price_base, resolve_rule
 from .simulation_input import FiscalBatch, FiscalOperation, amount
+from .transition import phase
 
 
 # Versão da última implementação que alterou o cálculo e a identidade fiscal.
-MOTOR_VERSION = "0.3.0.dev2"
+MOTOR_VERSION = "0.7.0.dev1"
 CONTRACT_VERSION = 1
 LEGACY = ("pis", "cofins", "iss")
 SUPPORTED_OPERATIONS = {"100501", "100301"}
 MAX_OPERATION_VALUE = Decimal("9999999999999999999999.99")
 SIMPLES_OUTSIDE_TEST = "SIMPLES_OUTSIDE_TEST"
+RATES_2027 = {"cbs": Decimal("10.4"), "ibs_state": Decimal(".05"), "ibs_municipal": Decimal(".05")}
 
 
 def canonical_json(data) -> str:
@@ -75,8 +77,7 @@ def _assumptions(config):
     for item in config["scenarios"]:
         day = date.fromisoformat(item["date"])
         policy = item["price_policy"]
-        if day.year not in {2026, 2029, 2033}:
-            raise ValueError("A versão inicial suporta cenários em 2026, 2029 e 2033.")
+        period = phase(day)
         if policy not in {"DOCUMENT_2026", "NET_PRICE", "GROSS_LESS_LEGACY"} or (policy == "DOCUMENT_2026" and day.year != 2026):
             raise ValueError("Política de base incompatível com o cenário.")
         rates = {key: _number(item["rates"][key], maximum=Decimal(100)) for key in COMPONENTS}
@@ -84,12 +85,14 @@ def _assumptions(config):
             raise ValueError("Informe as alíquotas com até seis casas decimais.")
         if day.year == 2026 and rates != {"cbs": Decimal(".9"), "ibs_state": Decimal(".1"), "ibs_municipal": ZERO}:
             raise ValueError("Alíquotas do cenário 2026 devem representar o ano-teste regular.")
+        if day.year == 2027 and rates != RATES_2027:
+            raise ValueError("Informe as alíquotas padrão de 2027 já ajustadas para a transição.")
         if not item.get("rate_source") or day.year in scenarios:
             raise ValueError("Cada ano deve ter um cenário único e origem para as alíquotas.")
         if item.get("regular_credit_assumed") is not None and not isinstance(item["regular_credit_assumed"], bool):
             raise ValueError("A hipótese de crédito regular deve ser booleana.")
         iss_factor = _number(item["legacy_iss_factor"], maximum=Decimal(1))
-        if (day.year == 2026 and iss_factor != 1) or (day.year == 2033 and iss_factor != 0):
+        if (day.year in {2026, 2027} and iss_factor != 1) or (day.year == 2033 and iss_factor != 0):
             raise ValueError("Fator de ISS incompatível com o período.")
         relief = item.get("test_relief")
         if relief is not None and (not isinstance(relief, bool) or day.year != 2026):
@@ -105,6 +108,8 @@ def _assumptions(config):
             for field in ("simple_credit", "appropriation"):
                 if field in values:
                     operations[key][field] = _component_amounts(values, field)
+            if period == "TEST_2027" and operations[key].get("simple_credit"):
+                raise ValueError("O destaque de teste de 2027 não admite crédito do Simples.")
             if operations[key].get("simple_credit") and not values.get("simple_credit_source"):
                 raise ValueError("Indique a origem para a hipótese de crédito do Simples.")
             if operations[key].get("appropriation") and (day.year != 2026 or not values.get("appropriation_source")):
@@ -151,20 +156,39 @@ def _basis(op, scenario, supplement):
     return price_base(
         policy=policy, year=year, service_value=price, discount=supplement.get("discount", op.discount),
         iss=iss, pis=supplement.get("pis", op.pis), cofins=supplement.get("cofins", op.cofins),
-        document_base=op.rtc_base,
+        document_base=op.rtc_base, on=scenario["date"],
     )
 
 
-def _credit(op, scenario, component, index, base, rule, share, assumptions, treatment):
+def _regular_fraction(op, treatment, component, share):
     if op.simple_option == "1":
-        mode, fraction_regular = "REGULAR", Decimal(1)
-    elif op.simple_option == "3" and treatment:
+        return "REGULAR", Decimal(1)
+    if op.simple_option == "3" and treatment:
         mode = treatment["components"][component]
-        fraction_regular = Decimal(1) if mode == "REGULAR" else ZERO
-        if mode == "SIMPLES" and treatment["eligible"]:
-            fraction_regular = 1 - share
-    else:
-        return "UNKNOWN", None, None, None, None, "SUPPLIER_TREATMENT_UNKNOWN"
+        if mode == "REGULAR":
+            return mode, Decimal(1)
+        if mode == "SIMPLES":
+            return mode, 1 - share if treatment["eligible"] else ZERO
+    return "UNKNOWN", None
+
+
+def _test_highlight(op, treatment, component, share, base, reason, rule, index):
+    """Jan/fev de 2027. O destaque documental só compõe a trilha de origem."""
+    if op.service_code == "010501":
+        return {"status": "NOT_REQUIRED_UNTIL_MARCH"}
+    _, fraction = _regular_fraction(op, treatment, component, share)
+    if fraction is None:
+        return {"status": "SUPPLIER_TREATMENT_UNKNOWN"}
+    if not fraction:
+        return {"status": SIMPLES_OUTSIDE_TEST}
+    if base is None:
+        return {"status": reason}
+    published, rate, value = fiscal_amount(money(base) * fraction, RATES_2027[component], rule.reductions[index])
+    return {"status": "TEST_ONLY_2027", "base": published, "effective_rate": rate, "amount": value}
+
+
+def _credit(op, scenario, component, index, base, rule, share, assumptions, treatment):
+    mode, fraction_regular = _regular_fraction(op, treatment, component, share)
     if mode == "UNKNOWN":
         return mode, None, None, None, None, "SUPPLIER_TREATMENT_UNKNOWN"
     regular_base = money(base * fraction_regular)
@@ -191,6 +215,7 @@ def _operation_details(op: FiscalOperation, scenario: dict, share: Decimal, rule
            for field in ("cindop", "locality")):
         raise ValueError("O complemento diverge de uma classificação ou localidade declarada.")
     cancelled = op.status == "CANCELLED"
+    period = phase(scenario["date"])
     excluded = op.direction == "PURCHASE" and op.simple_option == "3" and scenario["date"].year == 2026
     rule, reason = resolve_rule(
         rules, on=scenario["date"], service_code=op.service_code, nbs=op.nbs,
@@ -226,12 +251,24 @@ def _operation_details(op: FiscalOperation, scenario: dict, share: Decimal, rule
         "supplier_option": op.simple_option, "legacy_document_projected": None,
     }
     values = []
+    projection = {}
+    if scenario["date"].year == 2027:
+        projection.update(scenario_date=scenario["date"], tax_phase=period)
     for i, component in enumerate(COMPONENTS):
         row = common | {"component": component, "observed_value": op.observed_rtc[i],
                         "nominal_rate": scenario["rates"][component], "reason": reason,
                         "value_origin": "SIMULATION_ASSUMPTION" if scenario["date"].year != 2026 else "TEST_YEAR"}
         if cancelled:
             row["reason"] = "CANCELLED"
+        elif period == "TEST_2027":
+            projection.setdefault("test_highlights", {})[component] = _test_highlight(
+                op, treatment, component, share, base, reason, rule, i,
+            )
+            row.update(value_origin="TEST_ONLY_2027", withholding_mode="TEST_ONLY_2027", reason=None)
+            if op.direction == "REVENUE":
+                row["debit"] = ZERO
+            else:
+                row.update(credit_potential=ZERO, credit_appropriable=ZERO)
         elif excluded:
             row.update(nominal_rate=None, withholding_mode="EXCLUDED_2026", regular_fraction=ZERO,
                        credit_potential=ZERO, credit_appropriable=ZERO, reason=SIMPLES_OUTSIDE_TEST)
@@ -254,10 +291,10 @@ def _operation_details(op: FiscalOperation, scenario: dict, share: Decimal, rule
 
     year = scenario["date"].year
     for component, original in zip(LEGACY, (op.pis, op.cofins, op.iss), strict=True):
-        factor = scenario["legacy_iss_factor"] if component == "iss" else Decimal(year == 2026)
+        factor = scenario["legacy_iss_factor"] if component == "iss" else Decimal(period in {"BASE_2026", "TEST_2027"})
         gross = scenario["price_policy"] == "GROSS_LESS_LEGACY"
         supplied = gross and (bool(factor) or (component == "iss" and year == 2029))
-        if gross and component == "iss" and year == 2029:
+        if gross and component == "iss" and year in (2027, 2029):
             # A composição do preço e a projeção usam o mesmo ISS explícito.
             projected = None if component not in supplement else money(supplement[component])
         else:
@@ -278,6 +315,7 @@ def _operation_details(op: FiscalOperation, scenario: dict, share: Decimal, rule
         "cindop": rule.cindop if rule else op.cindop,
         "classification": rule.cclasstrib if rule else op.cclasstrib, "rule_source": rule.source if rule else None,
         "assumptions_json": canonical_json({
+            **projection,
             "operation": supplement, "supplier": scenario.get("suppliers", {}).get(op.supplier_id),
             "price_policy": scenario["price_policy"], "rate_source": scenario["rate_source"],
             "source": scenario.get("source"),
@@ -298,11 +336,12 @@ def _summary(batch, scenario, context, rows):
     coverage_warnings = issues | {row["reason"] for row in parts if row["reason"] not in (None, SIMPLES_OUTSIDE_TEST)}
     if not active:
         coverage_warnings.add("NO_ACTIVE_OPERATIONS")
-    legacy_2026 = (batch.legacy_pis, batch.legacy_cofins) if scenario["date"].year == 2026 else (ZERO, ZERO)
+    keeps_legacy = phase(scenario["date"]) in {"BASE_2026", "TEST_2027"}
+    legacy = (batch.legacy_pis, batch.legacy_cofins) if keeps_legacy else (ZERO, ZERO)
     projected = [row["legacy_document_projected"] for row in active
                  if row["component"] == "iss" and row["direction"] == "REVENUE"]
     iss = None if None in projected else sum(projected, ZERO)
-    if None in (*legacy_2026, iss):
+    if None in (*legacy, iss):
         coverage_warnings.add("LEGACY_BASELINE_INCOMPLETE")
     if scenario["date"].year == 2026 and scenario.get("test_relief") is None:
         coverage_warnings.add("TEST_RELIEF_UNCONFIRMED")
@@ -320,8 +359,8 @@ def _summary(batch, scenario, context, rows):
         "coverage_status": "PARTIAL" if unsafe_totals else "DETERMINED",
         "coverage_reasons_json": canonical_json(sorted(coverage_warnings)),
         "legacy_pis_observed": batch.legacy_pis, "legacy_cofins_observed": batch.legacy_cofins,
-        "legacy_iss_observed": batch.legacy_iss, "legacy_pis_projected": legacy_2026[0],
-        "legacy_cofins_projected": legacy_2026[1], "legacy_iss_projected": iss,
+        "legacy_iss_observed": batch.legacy_iss, "legacy_pis_projected": legacy[0],
+        "legacy_cofins_projected": legacy[1], "legacy_iss_projected": iss,
         "rtc_debit_known": known_debit,
         "rtc_credit_potential_known": sum(known_potential, ZERO) if known_potential else None,
         "rtc_credit_appropriable_known": known_credit,
@@ -340,6 +379,8 @@ class SimulationPlan:
 
 def validate_assumptions(config: Mapping, competence: str, known_notes: set[str]):
     scenarios, shares = _assumptions(config)
+    if any(scenario["date"].year == 2027 for scenario in scenarios) and not competence.startswith("2026-"):
+        raise ValueError("A projeção de 2027 exige uma competência-base de 2026.")
     if any(scenario["operations"].keys() - known_notes for scenario in scenarios):
         raise ValueError("Premissa de operação para NFS-e fora do lote.")
     if any(scenario["price_policy"] == "DOCUMENT_2026" and scenario["date"].isoformat()[:7] != competence
