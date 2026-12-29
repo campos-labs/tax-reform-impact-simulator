@@ -19,13 +19,14 @@ NFSE_SCHEMA_SOURCE = (
     "documentacao-atual/esquemas-xsd-v1.01-20260209.zip"
 )
 NFSE_SCHEMA_HASH = "e7935cbd9470527c6cc32984c1b2263e614183bf0139ce2733eaaed2de9a8072"
+NFSE_102_REVISION = "producao-20261208"
+NFSE_102_HASH = "1674752917cda3f7d7ba318c4550e2dd9a1c5af93009680f24f42616db4529e3"
+_REVISIONS = {"1.01": NFSE_SCHEMA_REVISION, "1.02": NFSE_102_REVISION}
 MAX_XML_BYTES = 10 * 1024 * 1024
 
 _NAMESPACE = "http://www.sped.fazenda.gov.br/nfse"
 _NS = f"{{{_NAMESPACE}}}"
-_SCHEMA_PREFIX = "Schemas/1.01/"
-_SCHEMA_BASE = f"file:///nfse-schema/{_SCHEMA_PREFIX}"
-_ROOT_SCHEMAS = {"NFSe": "NFSe_v1.01.xsd", "evento": "evento_v1.01.xsd"}
+_SCHEMA_BASE = "file:///nfse-schema/"
 
 
 class NfseError(ValueError):
@@ -71,6 +72,8 @@ class NfseEvent:
 
 def nfse_schema_hash(revision: str) -> str:
     """Retorna o SHA-256 do ZIP oficial homologado para a revisão informada."""
+    if revision == NFSE_102_REVISION:
+        return NFSE_102_HASH
     if revision != NFSE_SCHEMA_REVISION:
         raise NfseError("Revisão do XSD da NFS-e Nacional não suportada.")
     return NFSE_SCHEMA_HASH
@@ -104,7 +107,11 @@ def _xml_parser() -> etree.XMLParser:
 @cache
 def _schema_members(revision: str) -> dict[str, bytes]:
     expected_hash = nfse_schema_hash(revision)
-    resource = files(__package__).joinpath("nfse_schemas", "esquemas-xsd-v1.01-20260209.zip")
+    if revision == NFSE_102_REVISION:
+        prefix, filename = "1.02/", "esquemas-xsd-v1.02-20261208.zip"
+    else:
+        prefix, filename = "Schemas/1.01/", "esquemas-xsd-v1.01-20260209.zip"
+    resource = files(__package__).joinpath("nfse_schemas", filename)
     data = resource.read_bytes()
     if sha256(data).hexdigest() != expected_hash:
         raise RuntimeError("O pacote local de XSD da NFS-e diverge do SHA-256 homologado.")
@@ -112,14 +119,15 @@ def _schema_members(revision: str) -> dict[str, bytes]:
         return {
             PurePosixPath(name).name: archive.read(name)
             for name in archive.namelist()
-            if name.startswith(_SCHEMA_PREFIX) and name.endswith(".xsd")
+            if name.startswith(prefix) and name.endswith(".xsd")
         }
 
 
 @cache
 def _schema(revision: str, root_name: str) -> etree.XMLSchema:
     members = _schema_members(revision)
-    filename = _ROOT_SCHEMAS[root_name]
+    layout = "1.02" if revision == NFSE_102_REVISION else "1.01"
+    filename = f"{root_name}_v{layout}.xsd"
     parser = _xml_parser()
     parser.resolvers.add(_SchemaResolver(members))
     xsd = etree.fromstring(members[filename], parser=parser, base_url=_SCHEMA_BASE + filename)
@@ -194,6 +202,24 @@ def _selected(parent: etree._Element, paths: tuple[str, ...], prefix: str) -> di
     }
 
 
+def _check_102_identifiers(inf: etree._Element, dps: etree._Element) -> None:
+    """Recorte 1.02 de NFS-e regular emitida pelo prestador pessoa jurídica."""
+    if _text(inf, "cStat") != "100" or _text(dps, "tpEmit") != "1" or _text(dps, "indDest") != "0":
+        raise NfseError("A NFS-e 1.02 requer nota regular emitida pelo prestador e tomador como destinatário.")
+    issuer = _required_text(inf, "emit/CNPJ")
+    if issuer != _text(dps, "prest/CNPJ") or not re.fullmatch(r"[0-9A-Z]{12}[0-9]{2}", issuer):
+        raise NfseError("Chave 1.02 incompatível com o CNPJ do prestador.")
+    city = _required_text(dps, "cLocEmi")
+    series = _required_text(dps, "serie").zfill(5)
+    number = _required_text(dps, "nDPS").zfill(15)
+    if dps.attrib["Id"] != f"DPS{city}2{issuer}{series}{number}":
+        raise NfseError("Chave 1.02 incompatível com a identificação da DPS.")
+    key = inf.attrib["Id"].removeprefix("NFS")
+    prefix = city + _required_text(inf, "ambGer") + "2" + issuer + _required_text(inf, "nNFSe").zfill(13)
+    if key[:36] != prefix or key[40:45] != series:
+        raise NfseError("Chave 1.02 incompatível com o município, ambiente, número, série DPS ou emitente.")
+
+
 def _document(root: etree._Element) -> NfseDocument:
     inf = _element(root, "infNFSe")
     if inf is None:
@@ -201,6 +227,12 @@ def _document(root: etree._Element) -> NfseDocument:
     dps = _element(inf, "DPS/infDPS")
     if dps is None:
         raise NfseError("Grupo infDPS ausente.")
+    if _element(dps, "subst") is not None or _element(dps, "chNFSeRej") is not None:
+        raise NfseError("NFS-e de substituição ou vinculada a rejeição fora do recorte. Revise a cadeia documental.")
+    if _element(dps, "IBSCBS/gRefNFSe") is not None:
+        raise NfseError("NFS-e com operações referenciadas fora do recorte. Revise os documentos vinculados.")
+    if root.get("versao") == "1.02":
+        _check_102_identifiers(inf, dps)
 
     note = "infNFSe"
     dps_path = "infNFSe/DPS/infDPS"
@@ -254,6 +286,7 @@ def _document(root: etree._Element) -> NfseDocument:
             "NFSe/@versao": root.attrib["versao"],
             f"{note}/@Id": inf.attrib["Id"],
             f"{dps_path}/@Id": dps.attrib["Id"],
+            **_selected(dps, ("finNFSe", "indDest"), dps_path),
             **_selected(
                 inf,
                 ("ambGer", "cLocIncid", "cStat", "dhProc", "nDFSe", "emit/CNPJ", "emit/CPF"),
@@ -306,9 +339,10 @@ def _event(root: etree._Element) -> NfseEvent:
     )
 
 
-def parse_nfse(content: bytes, *, revision: str = NFSE_SCHEMA_REVISION) -> NfseDocument | NfseEvent:
+def parse_nfse(content: bytes, *, revision: str | None = None) -> NfseDocument | NfseEvent:
     """Valida uma nota ou evento contra o XSD da revisão selecionada, sem rede."""
-    nfse_schema_hash(revision)
+    if revision is not None:
+        nfse_schema_hash(revision)
     if len(content) > MAX_XML_BYTES:
         raise NfseError("O XML da NFS-e excede o limite de 10 MiB.")
 
@@ -323,16 +357,25 @@ def parse_nfse(content: bytes, *, revision: str = NFSE_SCHEMA_REVISION) -> NfseD
         raise NfseError("Namespace da NFS-e Nacional inválido.")
 
     root_name = root.tag.removeprefix(_NS)
-    if root_name not in _ROOT_SCHEMAS or root.get("versao") != "1.01":
+    version = root.get("versao")
+    if root_name not in ("NFSe", "evento") or version not in _REVISIONS:
         raise NfseError("Tipo ou versão do XML da NFS-e Nacional não suportado.")
+    if revision is not None and revision != _REVISIONS[version]:
+        raise NfseError("Revisão solicitada incompatível com a versão do XML.")
+    revision = _REVISIONS[version]
 
     try:
         _schema(revision, root_name).assertValid(root)
     except etree.DocumentInvalid as exc:
-        if root_name == "NFSe" and _only_legacy_series_pattern(root, exc.error_log):
+        if revision == NFSE_SCHEMA_REVISION and root_name == "NFSe" and _only_legacy_series_pattern(root, exc.error_log):
             return replace(_document(root), xsd_adjustment="SERIE_DPS_XSD_20260209")
         error = exc.error_log.last_error
         suffix = f" (linha {error.line}, {error.type_name})" if error is not None else ""
         raise NfseError(f"XML incompatível com o XSD {revision}{suffix}.") from None
 
+    if revision == NFSE_102_REVISION:
+        group = _element(root, "infNFSe" if root_name == "NFSe" else "infEvento")
+        processed = datetime.fromisoformat(_required_text(group, "dhProc")).date()
+        if processed < date(2026, 12, 8):
+            raise NfseError("Processamento anterior à disponibilização do leiaute nacional 1.02 em produção.")
     return _document(root) if root_name == "NFSe" else _event(root)

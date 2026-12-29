@@ -66,7 +66,10 @@ def _operation(operation, note) -> FiscalOperation:
     regimes = json.loads(note["regimes_json"])
     rtc = json.loads(note["rtc_json"])
     dps = "infNFSe/DPS/infDPS"
-    groups = dps + "/IBSCBS/valores/trib/gIBSCBS"
+    # A NT 009 moveu CST e cClassTrib para o pai de gIBSCBS.
+    groups = dps + "/IBSCBS/valores/trib"
+    if groups + "/CST" not in rtc:
+        groups += "/gIBSCBS"
     return FiscalOperation(
         operation["nfse_key"], operation["direction"], operation["status"],
         amount(operation["service_value"]), operation["nfse_source_sha256"], operation["efd_record_id"],

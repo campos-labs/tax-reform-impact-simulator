@@ -2,6 +2,7 @@
 
 from argparse import ArgumentParser
 from decimal import Decimal
+from hashlib import sha256
 from importlib.metadata import version
 from importlib.resources import files
 from pathlib import Path
@@ -10,6 +11,7 @@ from sysconfig import get_path
 
 import tax_reform_impact_simulator
 from tax_reform_impact_simulator import normalization
+from tax_reform_impact_simulator.nfse_nacional import NFSE_102_REVISION, nfse_schema_hash
 
 
 EXPECTED_BATCH_ID = "01de49908f6eaa92ce2683c0cde6a9d981493a74729c9b3f618961ff9c5baecc"
@@ -18,7 +20,9 @@ EXPECTED_BATCH_ID = "01de49908f6eaa92ce2683c0cde6a9d981493a74729c9b3f618961ff9c5
 def main() -> None:
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("input_dir", type=Path)
-    input_dir = parser.parse_args().input_dir
+    parser.add_argument("--december", type=Path)
+    args = parser.parse_args()
+    input_dir = args.input_dir
 
     if sys.prefix == sys.base_prefix:
         raise SystemExit("Use o Python do ambiente virtual isolado.")
@@ -35,12 +39,16 @@ def main() -> None:
     for resource in (
         "data/efd_contribuicoes_006.csv",
         "nfse_schemas/esquemas-xsd-v1.01-20260209.zip",
+        "nfse_schemas/esquemas-xsd-v1.02-20261208.zip",
         "data/rtc_rules_v1.json",
     ):
         if not package.joinpath(resource).is_file():
             raise SystemExit(f"Recurso ausente: {resource}")
         print(f"Recurso: {resource}")
 
+    new_schema = package.joinpath("nfse_schemas/esquemas-xsd-v1.02-20261208.zip")
+    if sha256(new_schema.read_bytes()).hexdigest() != nfse_schema_hash(NFSE_102_REVISION):
+        raise SystemExit("Pacote oficial da NFS-e 1.02 divergente.")
     efd = (input_dir / "efd_contribuicoes_reference.txt").read_bytes()
     documents = {
         path.name: path.read_bytes() for path in (input_dir / "nfse_nacional").glob("*.xml")
@@ -52,6 +60,17 @@ def main() -> None:
         raise SystemExit(f"Lote não publicável: {result.issues}")
     if result.batch_id != EXPECTED_BATCH_ID:
         raise SystemExit(f"Identidade do lote: esperado {EXPECTED_BATCH_ID}, obtido {result.batch_id}.")
+
+    if args.december:
+        modern = normalization.ingest_fiscal_batch(
+            (args.december / "efd_contribuicoes_reference.txt").read_bytes(),
+            {p.name: p.read_bytes() for p in (args.december / "nfse_nacional").glob("*.xml")},
+            company_cnpj="99999999000191", competence="2026-12",
+        )
+        if (not modern.publishable or modern.schema_revision != NFSE_102_REVISION
+                or modern.coverage != result.coverage):
+            raise SystemExit(f"Lote sintético 1.02 divergente: {modern.issues}")
+        print(f"Lote 1.02: {modern.batch_id} (parser {modern.parser_version})")
 
     coverage = result.coverage
     for label, actual, expected in (
