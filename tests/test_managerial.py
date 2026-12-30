@@ -1,3 +1,4 @@
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -26,6 +27,15 @@ def _calculate(result, *, year=2033, share=0, bridge=BRIDGE, cash=CASH):
     assert len(groups) == len({row["bridge_group"] for row in groups}) == 6
     assert len(components) == len({row["cash_component"] for row in components}) == 7
     return ({row["bridge_group"]: row for row in groups}, {row["cash_component"]: row for row in components})
+
+
+def test_personal_purchase_blocks_potential_bridge_and_cash(fiscal_batch, fiscal_config):
+    operations = tuple(replace(op, ind_final="1") if op.direction == "PURCHASE" and op.service_value == 40000
+                       else op for op in fiscal_batch.operations)
+    groups, cash = _calculate(simulate(replace(fiscal_batch, operations=operations), fiscal_config))
+    assert groups["COSTS"]["projected_credit"] is None
+    assert groups["RESULT"]["projected_result"] is None
+    assert cash["TOTAL"]["total_payment_need"] is None
 
 
 def test_synthetic_case_2033(fiscal_simulation):
@@ -150,14 +160,18 @@ def test_cash_missing_inputs(fiscal_simulation, value, reason):
     assert cash["TOTAL"]["total_payment_need"] is None
 
 
-@pytest.mark.parametrize("relief,expected", [(None, None), (False, D("1207.74")), (True, D(0))])
-def test_2026_relief_and_legacy(fiscal_batch, fiscal_config, relief, expected):
+def _simulation_2026(fiscal_batch, fiscal_config, relief):
     supplier, = [op for op in fiscal_batch.operations if op.direction == "PURCHASE" and op.simple_option == "1"]
     fiscal_config["scenarios"][0].update(test_relief=relief, operations={supplier.nfse_key: {
         "appropriation": {"cbs": "100", "ibs_state": "10", "ibs_municipal": "0"},
         "appropriation_source": "Comprovação sintética",
     }})
-    simulation = simulate(fiscal_batch, fiscal_config)
+    return simulate(fiscal_batch, fiscal_config)
+
+
+@pytest.mark.parametrize("relief", [None, False, True])
+def test_2026_relief_and_legacy(fiscal_batch, fiscal_config, relief):
+    simulation = _simulation_2026(fiscal_batch, fiscal_config, relief)
     config = CASH.replace(b"2033", b"2026").replace(b"200,500", b"0,0").replace(b"POTENTIAL", b"APPROPRIABLE")
     _, rows = _calculate(simulation, year=2026, bridge=None, cash=config)
     assert rows["pis"]["payment_need"] + rows["cofins"]["payment_need"] == 10175
@@ -167,11 +181,76 @@ def test_2026_relief_and_legacy(fiscal_batch, fiscal_config, relief, expected):
     with_iss = config.rstrip() + b"\n2026,0,iss,,,,4100,Estimativa\n"
     _, rows = _calculate(simulation, year=2026, bridge=None, cash=with_iss)
     assert rows["iss"]["payment_need"] == 4100 != fiscal_batch.legacy_iss
-    if expected is None:
+    if relief is None:
         assert rows["cbs"]["cash_reason"] == "TEST_RELIEF_UNCONFIRMED"
         assert rows["TOTAL"]["total_payment_need"] is None
+    elif relief:
+        assert rows["TOTAL"]["total_payment_need"] == 14275
+        assert rows["cbs"]["cash_basis"] == "TEST_RELIEF"
+        assert rows["cbs"]["payment_need"] == 0
+        assert rows["cbs"]["available_credit"] is rows["cbs"]["closing_credit"] is None
     else:
-        assert rows["TOTAL"]["total_payment_need"] == 10175 + 4100 + expected
+        assert sum(r["payment_need"] for k, r in rows.items() if k != "TOTAL") == D("15482.74")
+        assert rows["TOTAL"]["total_payment_need"] is None
+        assert rows["TOTAL"]["cash_reason"] == "ART348_UNCONFIRMED"
+
+
+ART348_CASH = b"""scenario_year,simple_share,component,opening_credit,deferred_credit,credit_basis,iss_payable,source,rtc_paid,offset_amount,offset_in_efd
+2026,0,cbs,0,0,APPROPRIABLE,,Guia CBS,1085.97,,
+2026,0,ibs_state,0,0,APPROPRIABLE,,Guia UF,121.77,,
+2026,0,ibs_municipal,0,0,APPROPRIABLE,,Sem saldo,0,,
+2026,0,iss,,,,4100,Estimativa,,,
+2026,0,pis,,,,,Registro PIS,,0,0
+2026,0,cofins,,,,,Registro Cofins,,1207.74,0
+"""
+
+
+@pytest.mark.parametrize("paid,offset,embedded,net", [
+    ("1085.97", "1207.74", "0", "14275.00"),
+    ("1085.97", "1207.74", "1207.74", "15482.74"),
+    ("1085.97", "1207.74", "1000", "15275.00"),
+    ("100", "221.77", "0", "15260.97"),
+])
+def test_2026_compensation(fiscal_batch, fiscal_config, paid, offset, embedded, net):
+    simulation = _simulation_2026(fiscal_batch, fiscal_config, False)
+    config = ART348_CASH.replace(b"1085.97", paid.encode()).replace(b"1207.74,0", f"{offset},{embedded}".encode())
+    _, rows = _calculate(simulation, year=2026, cash=config, bridge=None)
+    assert rows["cbs"]["payment_need"] == D("1085.97")
+    assert rows["ibs_state"]["payment_need"] == D("121.77")
+    assert rows["pis"]["payment_need"] == 1815
+    assert rows["cofins"]["payment_need"] == 8360 - (D(offset) - D(embedded))
+    assert rows["cofins"]["cash_source"] == "Registro Cofins"
+    assert rows["TOTAL"]["total_payment_need"] == D(net)
+
+
+@pytest.mark.parametrize("before,after", [
+    (b"1085.97", b"1085.98"), (b"1207.74,0", b"1207.75,0"),
+    (b"1207.74,0", b"100,101"), (b"1207.74,0", b"90,"),
+    (b"1207.74,0", b"-1,0"), (b"2026,0,cofins", b"2029,0,cofins"),
+])
+def test_invalid_compensation(fiscal_batch, fiscal_config, before, after):
+    simulation = _simulation_2026(fiscal_batch, fiscal_config, False)
+    with pytest.raises(ValueError):
+        _calculate(simulation, year=2026, bridge=None, cash=ART348_CASH.replace(before, after))
+
+
+@pytest.mark.parametrize("relief", [None, True])
+def test_compensation_rejects_relief_or_unknown(fiscal_batch, fiscal_config, relief):
+    simulation = _simulation_2026(fiscal_batch, fiscal_config, relief)
+    with pytest.raises(ValueError, match="sem dispensa"):
+        _calculate(simulation, year=2026, bridge=None, cash=ART348_CASH)
+
+
+def test_compensation_limited_to_efd_and_requires_paid_amount(fiscal_batch, fiscal_config):
+    from dataclasses import replace
+
+    simulation = _simulation_2026(replace(fiscal_batch, legacy_cofins=D(100)), fiscal_config, False)
+    with pytest.raises(ValueError, match="saldo suficiente"):
+        _calculate(simulation, year=2026, bridge=None, cash=ART348_CASH)
+    incomplete = ART348_CASH.replace(b"1085.97", b"")
+    _, rows = _calculate(simulation, year=2026, bridge=None, cash=incomplete)
+    assert rows["TOTAL"]["total_payment_need"] is None
+    assert rows["cofins"]["payment_need"] == 100
 
 
 def test_normalization_and_absence():
@@ -180,6 +259,63 @@ def test_normalization_and_absence():
     assert canonical_json(parse_management(BRIDGE, CASH)) == canonical_json(parse_management(
         BRIDGE.replace(b"2033,0,", b"2033,0.00,"), reordered.replace(b"200,500", b"200.0,500.00")
     ))
+
+
+def _dated(template, day):
+    header, *lines = template.splitlines()
+    return b"\n".join([header + b",scenario_date", *(
+        line.replace(b"2033,", b"2027,") + b"," + day.encode() for line in lines
+    )])
+
+
+ISS_ONLY = CASH.splitlines()[0] + b"\n2033,0,iss,,,,4100,Estimativa"
+
+
+@pytest.mark.parametrize("day", ["2027-01-01", "2027-02-28"])
+def test_2027_no_tax_credit_or_charge_before_march(day):
+    summary = {"scenario_year": 2027, "scenario_date": day, "simple_share": D(0),
+               "legacy_pis_projected": D(1815), "legacy_cofins_projected": D(8360)}
+    inputs = parse_management(_dated(BRIDGE, day), _dated(ISS_ONLY, day))
+    bridge, rows = management_rows(summary, [], inputs)
+    assert bridge[0]["bridge_reason"] == "TEST_YEAR_NET_REQUIRED"
+    assert bridge[-1]["projected_result"] is None
+    assert rows[-1]["total_payment_need"] == 14275
+    for row in rows:
+        if row["cash_component"] in ("cbs", "ibs_state", "ibs_municipal"):
+            assert row["cash_basis"] == "TEST_2027"
+            assert row["payment_need"] == 0
+            assert row["available_credit"] is row["closing_credit"] is None
+    with pytest.raises(ValueError, match="somente ISS"):
+        parse_management(None, _dated(CASH, day))
+    net = BRIDGE.replace(b"GROSS,150000,168672", b"NET,150000,150000")
+    net = net.replace(b"GROSS,60000,69504,3000,POTENTIAL", b"NET,57000,57000,,")
+    net = net.replace(b"18000,0", b"18000,18000")
+    reviewed, _ = management_rows(summary, [], parse_management(_dated(net, day), None))
+    assert reviewed[-1]["projected_result"] == reviewed[-1]["baseline_result"] == 55000
+
+
+@pytest.mark.parametrize("bridge,cash", [(BRIDGE, None), (None, ISS_ONLY)])
+def test_2027_complements_are_bound_to_exact_date(bridge, cash):
+    with pytest.raises(ValueError, match="scenario_date"):
+        parse_management(*(p.replace(b"2033,", b"2027,") if p else None for p in (bridge, cash)))
+    for day in ("2027-02-28", "2027-03-02"):
+        inputs = parse_management(*(_dated(p, day) if p else None for p in (bridge, cash)))
+        with pytest.raises(ValueError, match="Data do complemento"):
+            management_rows({"scenario_year": 2027, "scenario_date": "2027-03-01", "simple_share": D(0)}, [], inputs)
+
+
+def test_2027_regular_cash_and_bridge():
+    day = "2027-03-01"
+    key = {"scenario_year": 2027, "simple_share": D(0), "simulation_run_id": "synthetic"}
+    summary = key | {"scenario_date": day, "legacy_pis_projected": D(0), "legacy_cofins_projected": D(0),
+                     "rtc_debit": D(1050), "rtc_net_potential": D(1050)}
+    detail = [key | {"component": tax, "debit": D(debit), "direction": "REVENUE", "operation_status": "ACTIVE"}
+              for tax, debit in (("cbs", 1040), ("ibs_state", 5), ("ibs_municipal", 5))]
+    cash = CASH.rstrip().replace(b"200,500", b"0,0") + b"\n" + ISS_ONLY.splitlines()[1]
+    bridge, rows = management_rows(summary, detail, parse_management(_dated(BRIDGE, day), _dated(cash, day)))
+    assert bridge[0]["projected_net"] == 168672 - 1050
+    assert rows[-1]["total_payment_need"] == 4100 + 1050
+    assert all(row["cash_basis"] == "OUTSIDE_PERIOD" for row in rows if row["cash_component"] in ("pis", "cofins"))
 
 
 @pytest.mark.parametrize("old,new", [
@@ -223,6 +359,6 @@ def test_test_year_does_not_infer_appropriation_from_relief(fiscal_batch, fiscal
     groups, rows = _calculate(simulation, year=2026, bridge=BRIDGE.replace(b"2033", b"2026"), cash=None)
     assert rows["cbs"]["payment_need"] == 0
     assert rows["cbs"]["closing_credit"] is None
-    assert rows["cbs"]["cash_reason"] == "OPENING_MISSING"
+    assert rows["cbs"]["cash_basis"] == "TEST_RELIEF"
     assert groups["COSTS"]["bridge_reason"] == "TEST_YEAR_NET_REQUIRED"
     assert groups["RESULT"]["projected_result"] is None

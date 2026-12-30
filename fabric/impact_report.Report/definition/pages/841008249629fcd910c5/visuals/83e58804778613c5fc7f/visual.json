@@ -146,6 +146,36 @@
                       "Entity": "Scenarios"
                     }
                   },
+                  "Property": "scenario_date"
+                }
+              },
+              "queryRef": "Scenarios.scenario_date",
+              "nativeQueryRef": "Data projetada 2027",
+              "displayName": "Data projetada 2027"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
+                  "Property": "tax_phase"
+                }
+              },
+              "queryRef": "Scenarios.tax_phase",
+              "nativeQueryRef": "Fase 2027",
+              "displayName": "Fase 2027"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenarios"
+                    }
+                  },
                   "Property": "share_ppm"
                 }
               },

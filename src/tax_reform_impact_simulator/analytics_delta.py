@@ -14,6 +14,7 @@ CONTRACTS = {
     SCENARIOS: (
         KEYS + ", company_cnpj STRING, competence STRING, batch_id STRING, catalog_sha256 STRING, "
         "version STRING, fiscal_sha256 STRING" + SCHEMAS[SUMMARY].removeprefix(CASE) + ", " + TAX_SCHEMA
+        + ", scenario_date STRING, tax_phase STRING"
     ),
     COMPONENTS: (
         KEYS + ", nfse_key STRING, direction STRING, operation_status STRING, component STRING, "
@@ -101,6 +102,10 @@ def publish_projection(spark, projection):
     management = frame(MANAGEMENT, projection.management)
     _check_frames(scenarios, components)
     pending = []
+    if spark.catalog.tableExists(SCENARIOS):
+        schema = dict(spark.table(SCENARIOS).dtypes)
+        if any(schema.get(k) != "string" for k in ("scenario_date", "tax_phase")):
+            raise ValueError("Aplique a extensão de vigência em gold.impact_scenarios antes da publicação.")
     for name, data, field, identifier in (
         (COMPONENTS, components, "simulation_run_id", projection.run_id),
         (SCENARIOS, scenarios, "simulation_run_id", projection.run_id),

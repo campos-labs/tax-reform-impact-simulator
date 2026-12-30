@@ -6,8 +6,9 @@ import json
 from operator import itemgetter
 
 from .rtc_rules import COMPONENTS, ZERO, fiscal_amount, money
-from .simulation import LEGACY, SIMPLES_OUTSIDE_TEST, canonical_json
+from .simulation import LEGACY, PERSONAL_USE, SIMPLES_OUTSIDE_TEST, canonical_json
 from .simulation_delta import MONEY
+from .transition import is_test_2027
 
 
 TAX_SCHEMA = (
@@ -64,7 +65,7 @@ def _check_credit(row, assumptions):
         raise ValueError("Apropriação sem evidência no componente.")
 
 
-def _check_component(row, source, assumptions):
+def _check_component(row, source, assumptions, test_only):
     if row["operation_status"] == "CANCELLED" or row["component"] in LEGACY:
         if any(row[k] is not None for k in _VALUES):
             raise ValueError("Valor RTC em cancelamento ou componente legado.")
@@ -78,6 +79,14 @@ def _check_component(row, source, assumptions):
     purchase = row["direction"] == "PURCHASE"
     excluded = purchase and row["supplier_option"] == "3" and row["scenario_year"] == 2026
     mode, reason = row["withholding_mode"], row["reason"]
+    if test_only:
+        expected = {"credit_potential": ZERO, "credit_appropriable": ZERO} if purchase else {"debit": ZERO}
+        if (mode != "TEST_ONLY_2027" or row["value_origin"] != mode or reason is not None
+                or any(row[k] != expected.get(k) for k in (*_VALUES, "effective_rate", "regular_fraction"))):
+            raise ValueError("Destaque de teste não gera débito, base tributável ou crédito em 2027.")
+        return
+    if mode == "TEST_ONLY_2027" or row["value_origin"] == "TEST_ONLY_2027":
+        raise ValueError("Destaque de teste fora da vigência de 2027.")
     if excluded or reason == SIMPLES_OUTSIDE_TEST or mode == "EXCLUDED_2026":
         if not (
             excluded and reason == SIMPLES_OUTSIDE_TEST and mode == "EXCLUDED_2026"
@@ -114,10 +123,11 @@ def _operations(summary, detail, trace):
     case = _CASE(summary)
     run, year, share = case
     if (
-        not run or year not in (2026, 2029, 2033) or not isinstance(share, Decimal)
+        not run or year not in (2026, 2027, 2029, 2033) or not isinstance(share, Decimal)
         or not share.is_finite() or not ZERO <= share <= 1 or share.as_tuple().exponent < -6
     ):
         raise ValueError("Chave de cenário inválida.")
+    test_only = is_test_2027(summary)
     sources = {r["nfse_key"]: r for r in trace}
     if len(sources) != len(trace) or any(
         not key or not r["source_sha256"] or _CASE(r) != case for key, r in sources.items()
@@ -144,9 +154,21 @@ def _operations(summary, detail, trace):
             or any(rows[k]["base"] != op["base"] for k in COMPONENTS)
         ):
             raise ValueError("Atributos ou bases divergentes na mesma operação.")
-        assumptions = json.loads(sources[key]["assumptions_json"])["operation"]
+        origin = json.loads(sources[key]["assumptions_json"])
+        if year == 2027 and (origin.get("scenario_date") != summary["scenario_date"]
+                             or origin.get("tax_phase") != summary["tax_phase"]):
+            raise ValueError("Vigência da trilha diverge da projeção de 2027.")
+        assumptions = origin["operation"]
         for row in rows.values():
-            _check_component(row, sources[key], assumptions)
+            if (direction == "PURCHASE" and status == "ACTIVE" and row["component"] in COMPONENTS
+                    and not test_only and row["withholding_mode"] != "EXCLUDED_2026"):
+                personal = origin.get("indFinal") == "1"
+                if personal and any(row[k] is not None for k in _CREDITS):
+                    raise ValueError("Crédito incompatível com indFinal=1.")
+                if (row["base"] is not None and row["withholding_mode"] != "UNKNOWN"
+                        and personal != (row["reason"] == PERSONAL_USE)):
+                    raise ValueError("Motivo de elegibilidade diverge de indFinal.")
+            _check_component(row, sources[key], assumptions, test_only)
         if status == "ACTIVE":
             active.append(op)
     if (len(active), len(groups) - len(active)) != (summary["active_operations"], summary["cancelled_operations"]):
@@ -188,9 +210,10 @@ def _reconcile(summary, parts, detail):
         r["credit_potential"] if r["credit_potential"] is not None else r["regular_credit_potential"]
         for r in parts if r["direction"] == "PURCHASE"
     )
+    legacy = summary["scenario_year"] == 2026 or is_test_2027(summary)
     totals = {
-        "legacy_pis_projected": summary["legacy_pis_observed"] if summary["scenario_year"] == 2026 else ZERO,
-        "legacy_cofins_projected": summary["legacy_cofins_observed"] if summary["scenario_year"] == 2026 else ZERO,
+        "legacy_pis_projected": summary["legacy_pis_observed"] if legacy else ZERO,
+        "legacy_cofins_projected": summary["legacy_cofins_observed"] if legacy else ZERO,
         "legacy_iss_projected": projected_iss,
         "rtc_debit_known": debit,
         "rtc_credit_appropriable_known": credit,
@@ -225,7 +248,7 @@ def tax_indicators(summary: dict, detail: list[dict], trace: list[dict]) -> dict
                 issues.add("NO_ACTIVE_REVENUE" if active else "NO_ACTIVE_OPERATIONS")
             issues.update(_gaps(parts, "REVENUE", "debit", "INCOMPLETE_DEBIT"))
             debit = None if issues else summary["rtc_debit_known"]
-            base = None if issues else sum((op["base"] for op in revenue), ZERO)
+            base = None if issues or is_test_2027(summary) else sum((op["base"] for op in revenue), ZERO)
             issues.update(_gaps(parts, "PURCHASE", "credit_potential", "INCOMPLETE_CREDIT"))
             net = None
             if not issues:

@@ -16,7 +16,7 @@ DATA = Path(__file__).resolve().parents[1] / "examples" / "data"
 SUPPORT = "35503082299999999000191000000000100226011234567894"
 SIMPLES = "35503082244444444000191000000000200226011234567892"
 CONSULTING = "35503082233333333000191000000000200126011234567899"
-BASE_BATCH = "01de49908f6eaa92ce2683c0cde6a9d981493a74729c9b3f618961ff9c5baecc"
+BASE_BATCH = "713d774596d1f7d5c31b9484ab818f8521be2b202c9a97e2bbb6d62532645f51"
 D = Decimal
 ORACLE = json.loads((Path(__file__).parent / "fixtures/rtc_oracle.json").read_text(encoding="utf-8"), parse_float=D)
 
@@ -149,6 +149,29 @@ def test_reject_invalid_component_maps(published, config, field, value):
     scenario["operations"][CONSULTING][field] = value
     with pytest.raises(ValueError, match=field):
         simulate(batch, config)
+
+
+def test_personal_use_cannot_be_overridden_by_simples_credit(fiscal_batch, config):
+    purchases = tuple(replace(op, ind_final="1") if op.nfse_key == SIMPLES else op
+                      for op in fiscal_batch.operations)
+    batch = replace(fiscal_batch, operations=purchases)
+    rows = [r for r in simulate(batch, config).detail if r["nfse_key"] == SIMPLES and r["component"] == "cbs"]
+    assert all(r["credit_potential"] == 0 if r["scenario_year"] == 2026
+               else r["credit_potential"] is None for r in rows)
+    config["scenarios"][1]["operations"][SIMPLES].update(
+        simple_credit={"cbs": "150"}, simple_credit_source="Hipótese sintética.")
+    with pytest.raises(ValueError, match="indFinal=1"):
+        simulate(batch, config)
+
+
+def test_personal_use_keeps_cancellation_and_revenue_debits(fiscal_batch, config):
+    original = simulate(fiscal_batch, config)
+    operations = tuple(replace(op, ind_final="1") if op.direction == "REVENUE" else op
+                       for op in fiscal_batch.operations)
+    result = simulate(replace(fiscal_batch, operations=operations), config)
+    assert result.summary == original.summary
+    cancelled = [r for r in result.detail if r["operation_status"] == "CANCELLED"]
+    assert cancelled and all(r["reason"] == "CANCELLED" and r["credit_potential"] is None for r in cancelled)
 
 
 @pytest.mark.parametrize("condition", ["missing_price", "regular_treatment", "amount_above_base"])

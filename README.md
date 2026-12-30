@@ -52,7 +52,7 @@ Use o [Notebook de ingestão](fabric/ingest_fiscal_batch.Notebook/notebook-conte
 | Fonte | Recorte |
 | --- | --- |
 | EFD-Contribuições | `0000`, `0110`, `0140`, `0150`, `A010`, `A100`, `A170`, `M200` e `M600`. Os demais registros permanecem nas linhas de origem. |
-| NFS-e Nacional | `NFSe` e evento de cancelamento `101101`, leiaute 1.01, pacote de produção de 09/02/2026. A revisão histórica valida CNPJ numérico no XML; o TXT aceita CNPJ alfanumérico. |
+| NFS-e Nacional | `NFSe` e cancelamento `101101`. Um leiaute por lote. 1.01 com CNPJ numérico ou 1.02 com CNPJ numérico ou alfanumérico. Consulte a [matriz documental](docs/NFSE.md). |
 
 O ZIP do XSD preserva os bytes publicados e tem SHA-256 fixado no pacote. No leiaute histórico, o libxml2 rejeita as âncoras da expressão de série da DPS. Para essa única ocorrência o parser confere o valor pela expressão delimitada e registra `SERIE_DPS_XSD_20260209`. Os demais erros de XSD bloqueiam o lote. A validação é estrutural. [Pacote oficial](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual)
 
@@ -61,6 +61,8 @@ O catálogo EFD empacotado usa as linhas da obrigação e dos registros acima em
 A pré-validação bloqueia divergências de cancelamento e lotes que misturam NFS-e de produção e homologação. Movimentos de outros blocos da EFD ficam preservados em Bronze e são sinalizados no diagnóstico de cobertura do Bloco A.
 
 ## Simulação tributária
+
+Para [projetar 2027](docs/TRANSICAO.md), mantenha um lote de 2026 e use uma execução por data. Compare 28/02 e 01/03 com preços e fontes constantes. Consulte as [condições de caixa e compensação em 2026](docs/CAIXA.md) e o [procedimento de implantação](fabric/README.md#transição-de-2027).
 
 O núcleo usa um `batch_id` concluído e uma configuração explícita de 2026, 2029 e 2033. O recorte inicial cobre operações domésticas de software, suporte e consultoria em São Paulo para a empresa em regime regular. O catálogo registra correlações candidatas. A ambiguidade e as lacunas de dados ficam na cobertura do resultado.
 

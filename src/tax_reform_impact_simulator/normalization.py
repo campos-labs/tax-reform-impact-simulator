@@ -13,6 +13,7 @@ import re
 
 from .efd_contribuicoes import EfdData, EfdParseError, EfdRecord, efd_layout_hash, parse_efd
 from .nfse_nacional import (
+    NFSE_102_REVISION,
     NFSE_SCHEMA_REVISION,
     NfseDocument,
     NfseError,
@@ -22,8 +23,8 @@ from .nfse_nacional import (
 )
 
 INGESTION_CONTRACT_VERSION = 1
-# Versão da última wheel que alterou a ingestão. Evoluções de outros módulos mantêm a identidade dos lotes.
-PARSER_VERSION = "0.2.0.dev2"
+# Preserva a identidade dos lotes válidos 1.01. Lotes rejeitados usam o validador atual.
+PARSER_VERSION = "0.7.0.dev3"
 _CNPJ = re.compile(r"[0-9A-Z]{12}[0-9]{2}", re.ASCII)
 _CNPJ_WEIGHTS = ((5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2), (6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2))
 
@@ -199,14 +200,15 @@ def ingest_fiscal_batch(
     *,
     company_cnpj: str,
     competence: str,
-    schema_revision: str = NFSE_SCHEMA_REVISION,
+    schema_revision: str | None = None,
     efd_filename: str = "efd-contribuicoes.txt",
 ) -> IngestionResult:
     """Interpreta fontes locais, com diagnóstico explícito de aceitação do lote."""
     company = normalize_cnpj(company_cnpj)
     if not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", competence) or competence.startswith("0000"):
         raise ValueError("A competência deve usar AAAA-MM.")
-    schema_hash = nfse_schema_hash(schema_revision)
+    if schema_revision is not None:
+        nfse_schema_hash(schema_revision)
     efd_source = _source(efd_filename, "EFD_CONTRIBUICOES", efd_bytes)
     sources = [efd_source]
     issues: list[IngestionIssue] = []
@@ -231,6 +233,8 @@ def ingest_fiscal_batch(
     documents: dict[str, SourcedDocument] = {}
     events: dict[str, SourcedEvent] = {}
     seen_hashes = set()
+    seen_dps = set()
+    layouts = set()
     for name, content in sorted(xml_files.items()):
         digest = sha256(content).hexdigest()
         if digest in seen_hashes:
@@ -244,6 +248,7 @@ def ingest_fiscal_batch(
             sources.append(SourceFile(name, "NFSE_XML", content, digest))
             report("NFSE_INVALID", digest, str(exc))
             continue
+        layouts.add(parsed.fields.get("NFSe/@versao") or parsed.fields["evento/@versao"])
         if isinstance(parsed, NfseEvent):
             sources.append(SourceFile(name, "NFSE_EVENT", content, digest))
             if parsed.key in events:
@@ -255,6 +260,10 @@ def ingest_fiscal_batch(
         if parsed.key in documents:
             report("DUPLICATE_NFSE_KEY", digest, "Chave NFS-e repetida com conteúdo diferente.")
             continue
+        dps_id = parsed.fields["infNFSe/DPS/infDPS/@Id"]
+        if dps_id in seen_dps:
+            report("DUPLICATE_DPS", digest, "Mais de uma chave de NFS-e para o mesmo identificador DPS.")
+        seen_dps.add(dps_id)
         if parsed.xsd_adjustment:
             report(parsed.xsd_adjustment, digest, "Série da DPS conferida pela expressão delimitada da revisão 20260209.", blocking=False)
         documents[parsed.key] = SourcedDocument(digest, parsed)
@@ -283,8 +292,16 @@ def ingest_fiscal_batch(
         indicator = "1" if roles[0] else "0"
         event = events.get(key)
         cancellation_unresolved = False
-        if event and (event.event.environment != note.environment or event.event.occurred_at < note.issued_at):
-            report("EVENT_CONTEXT_MISMATCH", event.source_sha256, "Ambiente ou data do evento incompatível com a NFS-e.")
+        if note.processed_at < note.issued_at:
+            report("NFSE_CHRONOLOGY", entry.source_sha256, "dhProc da NFS-e anterior à emissão da DPS (dhEmi).")
+            cancellation_unresolved = True
+        if event and event.event.environment != note.environment:
+            report("EVENT_CONTEXT_MISMATCH", event.source_sha256, "Ambiente do evento incompatível com a NFS-e.")
+            event = None
+            cancellation_unresolved = True
+        if event and not (note.processed_at <= event.event.occurred_at <= event.event.processed_at):
+            report("EVENT_CHRONOLOGY", event.source_sha256,
+                   "Cronologia inválida. Esperado dhProc da NFS-e ≤ dhEvento ≤ dhProc do cancelamento.")
             event = None
             cancellation_unresolved = True
         cancelled = event is not None
@@ -348,6 +365,12 @@ def ingest_fiscal_batch(
         sum((op.value for op in active if op.efd_record_id), Decimal(0)),
         _decimal_sum(record.values.get("VL_DOC") for record in unresolved) if efd else None,
     )
+    if len(layouts) > 1:
+        report("MIXED_NFSE_LAYOUTS", competence,
+               "O manifesto aceita uma revisão de XSD por lote. Confira se notas e eventos usam o mesmo leiaute.")
+    if schema_revision is None:
+        schema_revision = NFSE_102_REVISION if "1.02" in layouts else NFSE_SCHEMA_REVISION
+    schema_hash = nfse_schema_hash(schema_revision)
     identity = {
         "contract": INGESTION_CONTRACT_VERSION,
         "parser_version": PARSER_VERSION,

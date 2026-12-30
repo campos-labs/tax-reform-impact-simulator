@@ -92,6 +92,8 @@ def test_report_selection_and_evidence():
             for role in visual.get("query", {}).get("queryState", {}).values()
             for field in role["projections"]
         }
+        if visual["visualType"] == "tableEx" and "Scenarios.scenario_year" in fields:
+            assert {"Scenarios.scenario_date", "Scenarios.tax_phase"} <= fields
         if visual["visualType"] == "card":
             labels = visual["objects"]["labels"][0]["properties"]
             assert labels["labelDisplayUnits"]["expr"]["Literal"]["Value"] == "1D"

@@ -10,9 +10,10 @@ import re
 from .analytical_tax import tax_indicators
 from .managerial import management_rows
 from .simulation import canonical_json
+from .transition import periods
 
 
-ANALYTICAL_VERSION = 1
+ANALYTICAL_VERSION = 2
 MAX_CURRENCY = Decimal("922337203685477.58")
 
 
@@ -101,6 +102,7 @@ def project(run, summary, detail, trace, management):
     if run.get("status") != "COMPLETED" or not run.get("result_sha256"):
         raise ValueError("Simulação sem manifesto de conclusão.")
     config = json.loads(run["assumptions_json"])
+    dates = periods(config)
     expected = {(int(s["date"][:4]), Decimal(v)) for s in config["scenarios"] for v in config["shares"]}
     if not expected or len(expected) != len(config["scenarios"]) * len(config["shares"]):
         raise ValueError("Matriz de cenários vazia ou repetida.")
@@ -116,11 +118,15 @@ def project(run, summary, detail, trace, management):
     for year, share in sorted(expected):
         case = year, share
         row, = summaries[case]
+        if year == 2027:
+            row = row | dates[year]
         key = scenario_key(run_id, year, share)
         context = {"simulation_run_id": run_id, "scenario_key": key, "scenario_year": year,
                    "share_ppm": millionths(share)}
         enriched = row | tax_indicators(row, parts[case], traces[case])
         scenario = {k: v for k, v in enriched.items() if k != "simple_share"}
+        if year != 2027:
+            scenario.update(scenario_date=None, tax_phase=None)
         scenario.update({k: run[k] for k in ("company_cnpj", "competence", "batch_id", "catalog_sha256", "version")})
         scenario.update(context, fiscal_sha256=run["result_sha256"])
         components = [r | context for r in _components(parts[case], traces[case])]

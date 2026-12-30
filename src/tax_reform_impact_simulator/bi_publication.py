@@ -12,6 +12,7 @@ from .operation_checks import _unique
 from .rtc_rules import COMPONENTS as RTC
 from .simulation import LEGACY
 from .simulation_delta import SUMMARY, SparkSimulationStore
+from .transition import periods
 
 
 PUBLICATIONS = "gold.bi_publications"
@@ -43,8 +44,12 @@ def _matrix(run):
 
 
 def _check_management(cases, version_id, rows):
+    rows = [tuple(row) for row in rows]
+    version = rows[0][5] if rows else None
+    if version != ANALYTICAL_VERSION and not (version == 1 and all(case[1] != 2027 for case in cases)):
+        raise ValueError("Versão analítica incompatível com a ponte e o caixa.")
     expected = Counter(
-        (*case, version_id, ANALYTICAL_VERSION, digest([version_id, case[-1]]), *line)
+        (*case, version_id, version, digest([version_id, case[-1]]), *line)
         for case in cases for line in LINES
     )
     if Counter(tuple(row) for row in rows) != expected:
@@ -78,6 +83,10 @@ def _inspect(spark, run_id, version_id):
     for field in ("company_cnpj", "competence", "batch_id", "catalog_sha256", "version"):
         summary = summary.withColumn(field, F.lit(run[field]))
     summary = summary.withColumn("fiscal_sha256", F.lit(run["result_sha256"]))
+    transition = periods(json.loads(run["assumptions_json"])).get(2027, {})
+    for field in ("scenario_date", "tax_phase"):
+        summary = summary.withColumn(field, F.when(F.col("scenario_year") == 2027,
+                                                   F.lit(transition.get(field)).cast("string")))
     _same(summary, scenarios.select(*summary.columns), "resumo e manifesto fiscal")
 
     operations = spark.table("silver.service_operations").where(F.col("batch_id") == run["batch_id"]).select(

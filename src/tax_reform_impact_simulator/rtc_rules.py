@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, ROUND_HALF_EVEN, localcontext
 
+from .transition import phase
+
 
 COMPONENTS = ("cbs", "ibs_state", "ibs_municipal")
 ZERO = Decimal(0)
@@ -61,8 +63,10 @@ def fiscal_amount(base: Decimal, nominal_rate: Decimal, reduction: Decimal = ZER
         return published_base, effective, money(published_base * effective / 100)
 
 
-def price_base(*, policy, year, service_value, discount, iss, pis, cofins, document_base):
+def price_base(*, policy, year, service_value, discount, iss, pis, cofins, document_base, on: date | None = None):
     """Composição com valores explícitos. Ausências que afetam a base são propagadas."""
+    if (on is not None and on.year != year) or (year == 2027 and on is None):
+        raise ValueError("Informe a data da projeção compatível com o ano de cálculo.")
     if policy == "NET_PRICE":
         return service_value
     if policy == "DOCUMENT_2026":
@@ -74,7 +78,7 @@ def price_base(*, policy, year, service_value, discount, iss, pis, cofins, docum
     reductions = [discount]
     if year <= 2032:
         reductions.append(iss)
-    if year <= 2026:
+    if year <= 2026 or (year == 2027 and phase(on) == "TEST_2027"):
         reductions.extend((pis, cofins))
     if None in reductions:
         return None

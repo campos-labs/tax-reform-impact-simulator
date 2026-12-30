@@ -57,6 +57,38 @@ def ingestion(*, publishable=True):
             unmatched_efd_value=None), publishable=publishable)
 
 
+@pytest.mark.parametrize("layout,version", [("1.01", "0.2.0.dev2"), ("1.02", "0.7.0.dev1")])
+def test_reingestion_preserves_prior_interpretation(layout, version, monkeypatch, tmp_path):
+    from pathlib import Path
+    from runpy import run_path
+    from lxml import etree
+    from tax_reform_impact_simulator import nfse_nacional, normalization
+
+    generate = run_path(str(Path(__file__).parents[1] / "scripts/nfse_december.py"))["generate"]
+    efd, files, _ = generate(layout)
+    name = "SYNTH-NFSE-IN-0001.xml"
+    files[name] = files[name].replace(b"<vServ>40000", b"<vServ>40<!-- nota -->000")
+
+    def ingest():
+        return normalization.ingest_fiscal_batch(efd, files, company_cnpj="99999999000191", competence="2026-12")
+
+    store = MemoryPublication()
+    with monkeypatch.context() as legacy:
+        legacy.setattr(normalization, "PARSER_VERSION", version)
+        legacy.setattr(nfse_nacional, "_xml_parser", lambda: etree.XMLParser(resolve_entities=False, no_network=True))
+        old = ingest()
+    assert old.publishable and old.coverage.active_purchases == 20040
+    publish_ingestion(old, store, tmp_path)
+    historical = store.completed_batch(old.batch_id).copy()
+    new = ingest()
+    assert new.publishable and new.coverage.active_purchases == 60000
+    assert old.sources == new.sources and old.batch_id != new.batch_id
+    assert not publish_ingestion(new, store, tmp_path).reused
+    assert publish_ingestion(ingest(), store, tmp_path).reused
+    assert store.completed_batch(old.batch_id) == historical
+    assert publish_ingestion(old, store, tmp_path).reused
+
+
 class MemoryPublication:
     """Substitui lotes por tabela e permite simular falha entre commits Delta."""
 
