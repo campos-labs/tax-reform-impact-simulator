@@ -14,12 +14,13 @@ from .transition import phase
 
 
 # Versão da última implementação que alterou o cálculo e a identidade fiscal.
-MOTOR_VERSION = "0.7.0.dev1"
+MOTOR_VERSION = "0.7.0.dev2"
 CONTRACT_VERSION = 1
 LEGACY = ("pis", "cofins", "iss")
 SUPPORTED_OPERATIONS = {"100501", "100301"}
 MAX_OPERATION_VALUE = Decimal("9999999999999999999999.99")
 SIMPLES_OUTSIDE_TEST = "SIMPLES_OUTSIDE_TEST"
+PERSONAL_USE = "PERSONAL_USE_REVIEW_REQUIRED"
 RATES_2027 = {"cbs": Decimal("10.4"), "ibs_state": Decimal(".05"), "ibs_municipal": Decimal(".05")}
 
 
@@ -193,6 +194,8 @@ def _credit(op, scenario, component, index, base, rule, share, assumptions, trea
         return mode, None, None, None, None, "SUPPLIER_TREATMENT_UNKNOWN"
     regular_base = money(base * fraction_regular)
     effective_mode = "REGULAR" if fraction_regular == 1 else "MIXED" if fraction_regular else mode
+    if op.ind_final == "1":
+        return effective_mode, fraction_regular, regular_base, None, None, PERSONAL_USE
     potential_regular = ZERO
     if fraction_regular:
         if scenario.get("regular_credit_assumed") is not True:
@@ -230,6 +233,8 @@ def _operation_details(op: FiscalOperation, scenario: dict, share: Decimal, rule
         reason = reason or "BASE_INSUFFICIENT"
     simple_credit = supplement.get("simple_credit", {})
     appropriation = supplement.get("appropriation", {})
+    if op.direction == "PURCHASE" and op.ind_final == "1" and (simple_credit or appropriation):
+        raise ValueError("Crédito informado em aquisição com indFinal=1. Revise o uso ou consumo pessoal.")
     if (simple_credit or appropriation) and (base is None or op.direction != "PURCHASE"):
         raise ValueError("Crédito informado para operação sem cálculo de compra aplicável.")
     if simple_credit and (op.simple_option != "3" or not treatment or
@@ -251,7 +256,7 @@ def _operation_details(op: FiscalOperation, scenario: dict, share: Decimal, rule
         "supplier_option": op.simple_option, "legacy_document_projected": None,
     }
     values = []
-    projection = {}
+    projection = {"indFinal": op.ind_final}
     if scenario["date"].year == 2027:
         projection.update(scenario_date=scenario["date"], tax_phase=period)
     for i, component in enumerate(COMPONENTS):

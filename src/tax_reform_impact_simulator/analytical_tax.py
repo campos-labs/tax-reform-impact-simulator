@@ -6,7 +6,7 @@ import json
 from operator import itemgetter
 
 from .rtc_rules import COMPONENTS, ZERO, fiscal_amount, money
-from .simulation import LEGACY, SIMPLES_OUTSIDE_TEST, canonical_json
+from .simulation import LEGACY, PERSONAL_USE, SIMPLES_OUTSIDE_TEST, canonical_json
 from .simulation_delta import MONEY
 from .transition import is_test_2027
 
@@ -160,6 +160,14 @@ def _operations(summary, detail, trace):
             raise ValueError("Vigência da trilha diverge da projeção de 2027.")
         assumptions = origin["operation"]
         for row in rows.values():
+            if (direction == "PURCHASE" and status == "ACTIVE" and row["component"] in COMPONENTS
+                    and not test_only and row["withholding_mode"] != "EXCLUDED_2026"):
+                personal = origin.get("indFinal") == "1"
+                if personal and any(row[k] is not None for k in _CREDITS):
+                    raise ValueError("Crédito incompatível com indFinal=1.")
+                if (row["base"] is not None and row["withholding_mode"] != "UNKNOWN"
+                        and personal != (row["reason"] == PERSONAL_USE)):
+                    raise ValueError("Motivo de elegibilidade diverge de indFinal.")
             _check_component(row, sources[key], assumptions, test_only)
         if status == "ACTIVE":
             active.append(op)

@@ -42,6 +42,7 @@ class FiscalOperation:
     rtc_base: Decimal | None
     discount: Decimal | None
     observed_rtc: tuple[Decimal | None, Decimal | None, Decimal | None]
+    ind_final: str | None = None
 
 
 @dataclass(frozen=True)
@@ -81,6 +82,7 @@ def _operation(operation, note) -> FiscalOperation:
         amount(observed.get("iss_value")), amount(observed.get("pis_value")), amount(observed.get("cofins_value")),
         amount(observed.get("rtc_base")), amount(declared.get(dps + "/valores/vDescCondIncond/vDescIncond")),
         tuple(amount(observed.get(k)) for k in ("cbs_value", "ibs_state_value", "ibs_municipal_value")),
+        ind_final=rtc.get(dps + "/IBSCBS/indFinal"),
     )
 
 

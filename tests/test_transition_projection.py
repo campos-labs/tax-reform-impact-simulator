@@ -9,7 +9,7 @@ import pytest
 from conftest import DATA, Tables
 from tax_reform_impact_simulator.analytics import project
 from tax_reform_impact_simulator.fabric_delta import publish_ingestion
-from tax_reform_impact_simulator.fiscal_operation import _include_suppliers
+from tax_reform_impact_simulator.fiscal_operation import _include_suppliers, run_operation
 from tax_reform_impact_simulator.managerial import CASH_HEADER, parse_management
 from tax_reform_impact_simulator.normalization import ingest_fiscal_batch
 from tax_reform_impact_simulator.simulation import simulate
@@ -19,13 +19,70 @@ from tax_reform_impact_simulator.simulation_input import load_batch
 DECEMBER = run_path(str(DATA.parents[1] / "scripts/nfse_december.py"))
 
 
-def _lot(layout, folder):
+def _lot(layout, folder, indicator=b"<indFinal>0</indFinal>"):
     efd, xml, keys = DECEMBER["generate"](layout)
+    name = "SYNTH-NFSE-IN-0001.xml"
+    xml[name] = xml[name].replace(b"<indFinal>0</indFinal>", indicator)
     parsed = ingest_fiscal_batch(efd, xml, company_cnpj="99999999000191", competence="2026-12")
     tables = Tables()
     folder.mkdir()
     publish_ingestion(parsed, tables, folder)
     return load_batch(tables, parsed.batch_id), keys
+
+
+@pytest.mark.parametrize("layout", ["1.01", "1.02"])
+@pytest.mark.parametrize("flag", [None, "0", "1"])
+def test_purchase_eligibility(layout, flag, tmp_path):
+    tag = f"<indFinal>{flag}</indFinal>".encode() if flag else b""
+    batch, keys = _lot(layout, tmp_path / layout, tag)
+    purchase, = [o for o in batch.operations if o.direction == "PURCHASE" and o.service_value == 40000]
+    assert purchase.ind_final == flag
+    for month in ("feb", "mar"):
+        facts = _example(batch, keys, month)
+        projected = project(*facts, parse_management(None, None))
+        row, = [s for s in projected.scenarios if not s["share_ppm"]]
+        trace, = [t for t in facts[3] if t["nfse_key"] == purchase.nfse_key and not t["simple_share"]]
+        assert json.loads(trace["assumptions_json"])["indFinal"] == flag
+        assert trace["source_sha256"] == purchase.source_sha256
+        if month == "feb":
+            assert row["rtc_net_potential"] == row["rtc_credit_potential_known"] == 0
+        elif flag == "1":
+            assert row["rtc_credit_potential_known"] == 2100
+            assert row["rtc_net_potential"] is None and row["potential_coverage_status"] == "PARTIAL"
+            assert "PERSONAL_USE_REVIEW_REQUIRED" in row["potential_coverage_reasons"]
+            parts = [r for r in facts[2] if r["nfse_key"] == purchase.nfse_key and r["component"] == "cbs"]
+            assert len(parts) == 3
+            assert all(r["base"] == 34300 and r["service_value"] == 40000 and r["credit_potential"] is None
+                       and r["regular_credit_potential"] is None and r["credit_appropriable"] is None for r in parts)
+            parts[0]["credit_potential"] = Decimal("1.00")
+            with pytest.raises(ValueError, match="indFinal=1"):
+                project(*facts, parse_management(None, None))
+        else:
+            assert row["rtc_net_potential"] == Decimal("8134.86")
+
+
+@pytest.mark.parametrize("layout", ["1.01", "1.02"])
+def test_personal_use_rejects_appropriation_in_preview(layout, tmp_path):
+    efd, xml, keys = DECEMBER["generate"](layout)
+    lot = tmp_path / "lot"
+    lot.mkdir()
+    (lot / "efd.txt").write_bytes(efd)
+    for name, data in xml.items():
+        if name == "SYNTH-NFSE-IN-0001.xml":
+            data = data.replace(b"<indFinal>0", b"<indFinal>1")
+        (lot / name).write_bytes(data)
+    cfg = json.loads((DATA / "scenarios_v1.json").read_text("utf8"))
+    key = keys["35503082233333333000191000000000200126011234567899"]
+    cfg["scenarios"] = cfg["scenarios"][:1]
+    cfg["scenarios"][0].update(date="2026-12-12", operations={key: {
+        "appropriation": {"cbs": "100", "ibs_state": "10", "ibs_municipal": "0"},
+        "appropriation_source": "Comprovação sintética",
+    }})
+    (tmp_path / "cfg.json").write_text(json.dumps(cfg), encoding="utf8")
+    result = run_operation(tmp_path, None, None, mode="PREVIEW", folder="lot", company="99999999000191",
+                           competence="2026-12", assumptions_path="cfg.json", actor="Teste")
+    assert result["status"] == "REJECTED"
+    assert "indFinal=1" in (tmp_path / result["diagnostics_path"]).read_text("utf8")
 
 
 def _example(batch, keys, month):

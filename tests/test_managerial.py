@@ -1,3 +1,4 @@
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -26,6 +27,15 @@ def _calculate(result, *, year=2033, share=0, bridge=BRIDGE, cash=CASH):
     assert len(groups) == len({row["bridge_group"] for row in groups}) == 6
     assert len(components) == len({row["cash_component"] for row in components}) == 7
     return ({row["bridge_group"]: row for row in groups}, {row["cash_component"]: row for row in components})
+
+
+def test_personal_purchase_blocks_potential_bridge_and_cash(fiscal_batch, fiscal_config):
+    operations = tuple(replace(op, ind_final="1") if op.direction == "PURCHASE" and op.service_value == 40000
+                       else op for op in fiscal_batch.operations)
+    groups, cash = _calculate(simulate(replace(fiscal_batch, operations=operations), fiscal_config))
+    assert groups["COSTS"]["projected_credit"] is None
+    assert groups["RESULT"]["projected_result"] is None
+    assert cash["TOTAL"]["total_payment_need"] is None
 
 
 def test_synthetic_case_2033(fiscal_simulation):

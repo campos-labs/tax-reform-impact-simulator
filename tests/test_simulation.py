@@ -151,6 +151,29 @@ def test_reject_invalid_component_maps(published, config, field, value):
         simulate(batch, config)
 
 
+def test_personal_use_cannot_be_overridden_by_simples_credit(fiscal_batch, config):
+    purchases = tuple(replace(op, ind_final="1") if op.nfse_key == SIMPLES else op
+                      for op in fiscal_batch.operations)
+    batch = replace(fiscal_batch, operations=purchases)
+    rows = [r for r in simulate(batch, config).detail if r["nfse_key"] == SIMPLES and r["component"] == "cbs"]
+    assert all(r["credit_potential"] == 0 if r["scenario_year"] == 2026
+               else r["credit_potential"] is None for r in rows)
+    config["scenarios"][1]["operations"][SIMPLES].update(
+        simple_credit={"cbs": "150"}, simple_credit_source="Hipótese sintética.")
+    with pytest.raises(ValueError, match="indFinal=1"):
+        simulate(batch, config)
+
+
+def test_personal_use_keeps_cancellation_and_revenue_debits(fiscal_batch, config):
+    original = simulate(fiscal_batch, config)
+    operations = tuple(replace(op, ind_final="1") if op.direction == "REVENUE" else op
+                       for op in fiscal_batch.operations)
+    result = simulate(replace(fiscal_batch, operations=operations), config)
+    assert result.summary == original.summary
+    cancelled = [r for r in result.detail if r["operation_status"] == "CANCELLED"]
+    assert cancelled and all(r["reason"] == "CANCELLED" and r["credit_potential"] is None for r in cancelled)
+
+
 @pytest.mark.parametrize("condition", ["missing_price", "regular_treatment", "amount_above_base"])
 def test_reject_unusable_simples_credit(published, config, condition):
     scenario = config["scenarios"][1]

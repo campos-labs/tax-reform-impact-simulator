@@ -1,5 +1,24 @@
 # NFS-e Nacional em dezembro de 2026
 
+## Uso ou consumo pessoal nas aquisições
+
+Nos leiautes 1.01 e 1.02, a trilha de origem registra `DPS/infDPS/IBSCBS/indFinal` como
+`"0"` (não), `"1"` (sim) ou `null` (ausente). A ausência e o valor zero mantêm as
+regras usuais de evidência e premissas. Nenhum dos dois comprova direito ao crédito.
+
+Com `indFinal=1`, a v1.0 não avalia as exceções dos [arts. 47 e 57 da LC 214](https://www2.camara.leg.br/legin/fed/leicom/2025/leicomplementar-214-16-janeiro-2025-796905-normaatualizada-pl.pdf#page=33).
+A pré-validação rejeita complementos de apropriação ou de crédito do Simples nessa compra.
+Sem complemento, a operação calculável preserva valor, base e origem, com crédito indisponível
+e motivo `PERSONAL_USE_REVIEW_REQUIRED`. O saldo potencial fica parcial, assim como os
+indicadores gerenciais que dependem do crédito. Os valores conhecidos de outras compras continuam visíveis.
+Cancelamentos, exclusão do Simples em 2026 e destaque de teste de janeiro e fevereiro de 2027
+mantêm o tratamento próprio. O indicador não elimina débitos de vendas.
+
+Para rever lotes históricos, execute nova simulação com o motor corrigido. As publicações antigas
+permanecem vinculadas ao motor original.
+
+## Leiautes e integridade
+
 A [documentação de produção](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual) mantém os dois leiautes em paralelo. O pacote Python inclui os ZIPs oficiais abaixo sem alteração. O parser escolhe o XSD pela versão da raiz, confere o SHA-256 local e resolve as inclusões sem rede.
 
 | XML | Revisão e SHA-256 do ZIP | Cobertura |
