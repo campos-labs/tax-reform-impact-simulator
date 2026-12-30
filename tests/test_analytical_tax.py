@@ -22,13 +22,18 @@ def _case(simulation, year=2033, share="0"):
     return summary, subset(simulation.detail), subset(simulation.trace)
 
 
-def test_potential_per_scenario_and_distinct_document_denominators(fiscal_simulation):
+def test_historical_identity(monkeypatch, request):
+    monkeypatch.setattr("tax_reform_impact_simulator.normalization.PARSER_VERSION", "0.2.0.dev2")
+    fiscal_simulation = request.getfixturevalue("fiscal_simulation")
     identity = {k: fiscal_simulation.run[k] for k in (
         "batch_id", "batch_fingerprint", "version", "contract_version", "catalog_sha256", "assumptions_json"
     )}
     previous = digest(identity | {"version": "0.3.0.dev2"})
     assert previous == "0d588c13615ee74c14f7a5b7c43e6d9fd2be4589aaa273c8111ed3218b367dd5"
     assert previous != fiscal_simulation.run_id == digest(identity)
+
+
+def test_potential_per_scenario_and_distinct_document_denominators(fiscal_simulation):
     # Componentes em centavos. O débito do ano-teste inclui o arredondamento por nota.
     for year, debit, known, net in (
         (2026, "1317.74", ("343", "343", "343"), "974.74"),

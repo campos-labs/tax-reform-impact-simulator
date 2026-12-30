@@ -14,7 +14,7 @@ from tax_reform_impact_simulator import normalization
 from tax_reform_impact_simulator.nfse_nacional import NFSE_102_REVISION, nfse_schema_hash
 
 
-EXPECTED_BATCH_ID = "01de49908f6eaa92ce2683c0cde6a9d981493a74729c9b3f618961ff9c5baecc"
+EXPECTED_BATCH_ID = "713d774596d1f7d5c31b9484ab818f8521be2b202c9a97e2bbb6d62532645f51"
 
 
 def main() -> None:

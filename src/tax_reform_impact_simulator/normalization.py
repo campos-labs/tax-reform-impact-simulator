@@ -24,8 +24,7 @@ from .nfse_nacional import (
 
 INGESTION_CONTRACT_VERSION = 1
 # Preserva a identidade dos lotes válidos 1.01. Lotes rejeitados usam o validador atual.
-PARSER_VERSION = "0.2.0.dev2"
-PARSER_VERSION_102 = "0.7.0.dev1"
+PARSER_VERSION = "0.7.0.dev3"
 _CNPJ = re.compile(r"[0-9A-Z]{12}[0-9]{2}", re.ASCII)
 _CNPJ_WEIGHTS = ((5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2), (6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2))
 
@@ -293,8 +292,16 @@ def ingest_fiscal_batch(
         indicator = "1" if roles[0] else "0"
         event = events.get(key)
         cancellation_unresolved = False
-        if event and (event.event.environment != note.environment or event.event.occurred_at < note.issued_at):
-            report("EVENT_CONTEXT_MISMATCH", event.source_sha256, "Ambiente ou data do evento incompatível com a NFS-e.")
+        if note.processed_at < note.issued_at:
+            report("NFSE_CHRONOLOGY", entry.source_sha256, "dhProc da NFS-e anterior à emissão da DPS (dhEmi).")
+            cancellation_unresolved = True
+        if event and event.event.environment != note.environment:
+            report("EVENT_CONTEXT_MISMATCH", event.source_sha256, "Ambiente do evento incompatível com a NFS-e.")
+            event = None
+            cancellation_unresolved = True
+        if event and not (note.processed_at <= event.event.occurred_at <= event.event.processed_at):
+            report("EVENT_CHRONOLOGY", event.source_sha256,
+                   "Cronologia inválida. Esperado dhProc da NFS-e ≤ dhEvento ≤ dhProc do cancelamento.")
             event = None
             cancellation_unresolved = True
         cancelled = event is not None
@@ -364,11 +371,9 @@ def ingest_fiscal_batch(
     if schema_revision is None:
         schema_revision = NFSE_102_REVISION if "1.02" in layouts else NFSE_SCHEMA_REVISION
     schema_hash = nfse_schema_hash(schema_revision)
-    legacy = schema_revision == NFSE_SCHEMA_REVISION and not any(issue.blocking for issue in issues)
-    parser_version = PARSER_VERSION if legacy else PARSER_VERSION_102
     identity = {
         "contract": INGESTION_CONTRACT_VERSION,
-        "parser_version": parser_version,
+        "parser_version": PARSER_VERSION,
         "company": company,
         "competence": competence,
         "efd": efd_source.sha256,
@@ -381,7 +386,7 @@ def ingest_fiscal_batch(
     return IngestionResult(
         batch_id=batch_id, company_cnpj=company, competence=competence,
         schema_revision=schema_revision, schema_sha256=schema_hash,
-        efd_layout_sha256=identity["efd_layout_sha256"], parser_version=parser_version,
+        efd_layout_sha256=identity["efd_layout_sha256"], parser_version=PARSER_VERSION,
         sources=tuple(sources), efd=efd, documents=tuple(documents.values()), events=tuple(events.values()),
         operations=tuple(operations), issues=tuple(issues), coverage=coverage,
     )

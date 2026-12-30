@@ -11,6 +11,7 @@ from tax_reform_impact_simulator.analytics import project
 from tax_reform_impact_simulator.fabric_delta import publish_ingestion
 from tax_reform_impact_simulator.fiscal_operation import _include_suppliers, run_operation
 from tax_reform_impact_simulator.managerial import CASH_HEADER, parse_management
+from tax_reform_impact_simulator.nfse_nacional import parse_nfse
 from tax_reform_impact_simulator.normalization import ingest_fiscal_batch
 from tax_reform_impact_simulator.simulation import simulate
 from tax_reform_impact_simulator.simulation_input import load_batch
@@ -31,9 +32,12 @@ def _lot(layout, folder, indicator=b"<indFinal>0</indFinal>"):
 
 
 @pytest.mark.parametrize("layout", ["1.01", "1.02"])
-@pytest.mark.parametrize("flag", [None, "0", "1"])
-def test_purchase_eligibility(layout, flag, tmp_path):
-    tag = f"<indFinal>{flag}</indFinal>".encode() if flag else b""
+@pytest.mark.parametrize("flag,content", [
+    (None, None), ("0", "0"), ("1", "1"), ("1", "1<!-- nota -->"),
+    ("1", "<?obs teste?>1"), ("0", "<!-- nota -->0<?obs teste?>"),
+])
+def test_purchase_eligibility(layout, flag, content, tmp_path):
+    tag = f"<indFinal>{content}</indFinal>".encode() if flag else b""
     batch, keys = _lot(layout, tmp_path / layout, tag)
     purchase, = [o for o in batch.operations if o.direction == "PURCHASE" and o.service_value == 40000]
     assert purchase.ind_final == flag
@@ -69,7 +73,7 @@ def test_personal_use_rejects_appropriation_in_preview(layout, tmp_path):
     (lot / "efd.txt").write_bytes(efd)
     for name, data in xml.items():
         if name == "SYNTH-NFSE-IN-0001.xml":
-            data = data.replace(b"<indFinal>0", b"<indFinal>1")
+            data = data.replace(b"<indFinal>0", b"<indFinal><!-- nota -->1<?obs teste?>")
         (lot / name).write_bytes(data)
     cfg = json.loads((DATA / "scenarios_v1.json").read_text("utf8"))
     key = keys["35503082233333333000191000000000200126011234567899"]
@@ -83,6 +87,60 @@ def test_personal_use_rejects_appropriation_in_preview(layout, tmp_path):
                            competence="2026-12", assumptions_path="cfg.json", actor="Teste")
     assert result["status"] == "REJECTED"
     assert "indFinal=1" in (tmp_path / result["diagnostics_path"]).read_text("utf8")
+
+
+@pytest.mark.parametrize("layout", ["1.01", "1.02"])
+@pytest.mark.parametrize("markup", [b"<!-- nota -->", b"<?obs teste?>"])
+def test_xml_text_fragments(layout, markup):
+    _, xml, _ = DECEMBER["generate"](layout)
+    name = "SYNTH-NFSE-IN-0001.xml"
+    original = xml[name]
+    for field, value in [(b"vServ", b"40000.00"), (b"CNPJ", b"33333333000191"),
+                         (b"cClassTrib", b"000001"), (b"dhProc", b"2026-12-15T11:01:00-03:00")]:
+        token = b"<" + field + b">" + value
+        assert token in original
+        for pos in (0, 2, len(value)):
+            split = b"<" + field + b">" + value[:pos] + markup + value[pos:]
+            xml[name] = original.replace(token, split)
+            assert parse_nfse(xml[name]) == parse_nfse(original)
+
+
+@pytest.mark.parametrize("layout", ["1.01", "1.02"])
+@pytest.mark.parametrize("file,old,new,code", [
+    ("CANCEL-0001", "26T09:01:00-03:00", "09T09:01:00-03:00", "EVENT_CHRONOLOGY"),
+    ("CANCEL-0001", "26T09:01:00-03:00", "26T09:59:59-02:00", "EVENT_CHRONOLOGY"),
+    ("CANCEL-0001", "26T09:00:00-03:00", "25T14:00:59-03:00", "EVENT_CHRONOLOGY"),
+    ("OUT-0001", "10T10:31:00-03:00", "10T10:29:59-03:00", "NFSE_CHRONOLOGY"),
+    ("CANCEL-0001", "26T09:01:00-03:00", "26T08:00:00-04:00", None),
+    ("CANCEL-0001", "26T09:00:00-03:00", "25T14:01:00-03:00", None),
+    ("CANCEL-0001", "26T09:00:00-03:00", "25T23:59:59-03:00", None),
+    ("OUT-0001", "10T10:31:00-03:00", "10T10:30:00-03:00", None),
+])
+def test_document_chronology(layout, file, old, new, code, tmp_path):
+    efd, xml, keys = DECEMBER["generate"](layout)
+    name = f"SYNTH-NFSE-{file}.xml"
+    assert old.encode() in xml[name]
+    xml[name] = xml[name].replace(old.encode(), new.encode())
+    lot = ingest_fiscal_batch(efd, xml, company_cnpj="99999999000191", competence="2026-12")
+    assert len(lot.documents) == 5 and len(lot.events) == 1
+    if not code:
+        assert lot.publishable and sum(o.status == "CANCELLED" for o in lot.operations) == 1
+        return
+    assert not lot.publishable and any(i.code == code and i.blocking for i in lot.issues)
+    assert sum(o.status == "UNRESOLVED" for o in lot.operations) == 1
+    tables = Tables()
+    assert publish_ingestion(lot, tables, tmp_path).status == "REJECTED"
+    assert not any(rows for table, rows in tables.items() if table.startswith("silver."))
+    folder = tmp_path / "lot"
+    folder.mkdir()
+    (folder / "efd.txt").write_bytes(efd)
+    for filename, data in xml.items():
+        (folder / filename).write_bytes(data)
+    (tmp_path / "cfg.json").write_text(json.dumps(DECEMBER["projection"](keys, "mar")), encoding="utf8")
+    result = run_operation(tmp_path, None, None, mode="PREVIEW", folder="lot", company="99999999000191",
+                           competence="2026-12", assumptions_path="cfg.json", actor="Teste")
+    assert result["status"] == "REJECTED" and not result.get("review_id")
+    assert code in (tmp_path / result["diagnostics_path"]).read_text("utf8")
 
 
 def _example(batch, keys, month):

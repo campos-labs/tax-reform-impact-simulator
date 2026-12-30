@@ -14,8 +14,20 @@ indicadores gerenciais que dependem do crédito. Os valores conhecidos de outras
 Cancelamentos, exclusão do Simples em 2026 e destaque de teste de janeiro e fevereiro de 2027
 mantêm o tratamento próprio. O indicador não elimina débitos de vendas.
 
-Para rever lotes históricos, execute nova simulação com o motor corrigido. As publicações antigas
-permanecem vinculadas ao motor original.
+## Reingestão e cronologia
+
+Desde o parser `0.7.0.dev3`, comentários e instruções de processamento não separam
+fragmentos de texto na árvore usada para validação e leitura. A Bronze conserva os bytes
+originais e seus hashes. Para corrigir campos perdidos ou truncados, reingira os arquivos
+originais e refaça a simulação e a análise. Repetir a simulação sobre a Silver antiga
+não recupera o texto. Nos dois leiautes, a versão do parser muda o identificador do lote,
+mesmo se os valores forem iguais. A repetição com a mesma versão e os mesmos insumos
+reutiliza o lote concluído e preserva as publicações anteriores.
+
+O simulador exige `dhEmi da DPS ≤ dhProc da NFS-e ≤ dhEvento ≤ dhProc do cancelamento`.
+Sem evento, aplica apenas a primeira comparação. Os instantes são comparados com fuso
+e sem tolerância para inversões. É um critério de consistência do simulador.
+`NFSE_CHRONOLOGY` ou `EVENT_CHRONOLOGY` bloqueiam a publicação na Silver.
 
 ## Leiautes e integridade
 
@@ -23,7 +35,7 @@ A [documentação de produção](https://www.gov.br/nfse/pt-br/biblioteca/docume
 
 | XML | Revisão e SHA-256 do ZIP | Cobertura |
 |---|---|---|
-| [1.01](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/esquemas-xsd-v1.01-20260209.zip/@@download/file) | 09/02/2026 · `e7935cbd9470527c6cc32984c1b2263e614183bf0139ce2733eaaed2de9a8072` | CNPJ numérico. Preserva a identificação dos lotes históricos válidos. A única exceção é a expressão com âncoras da série DPS, conferida separadamente e registrada no diagnóstico. |
+| [1.01](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/esquemas-xsd-v1.01-20260209.zip/@@download/file) | 09/02/2026 · `e7935cbd9470527c6cc32984c1b2263e614183bf0139ce2733eaaed2de9a8072` | CNPJ numérico. A única exceção é a expressão com âncoras da série DPS, conferida separadamente e registrada no diagnóstico. |
 | [1.02](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/esquemas-xsd-v1.02-20261208.zip/@@download/file) | 08/12/2026 · `1674752917cda3f7d7ba318c4550e2dd9a1c5af93009680f24f42616db4529e3` | CNPJ numérico ou alfanumérico. NFS-e regular emitida pelo prestador PJ, com o tomador como destinatário. A série segue o novo XSD sem exceção. |
 
 A [implantação da NT 009](https://www.gov.br/nfse/pt-br/noticias/releases-1-2-e-3-em-producao) orienta o corte de processamento da 1.02. O simulador rejeita `dhProc` anterior a 08/12/2026, inclusive nos dados sintéticos. O corte é diário. A competência da DPS e a data projetada têm funções distintas.

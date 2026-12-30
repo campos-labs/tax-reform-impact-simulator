@@ -34,7 +34,7 @@ def test_transition_preserves_economics_and_identifies_sources():
     assert legacy.schema_revision == NFSE_SCHEMA_REVISION
     assert legacy.schema_sha256 != current.schema_sha256
     assert legacy.batch_id != current.batch_id
-    assert legacy.parser_version != current.parser_version
+    assert legacy.parser_version == current.parser_version
     assert legacy.coverage == current.coverage
     assert current.coverage.exact_links == 4
     assert current.coverage.alternate_links == 1

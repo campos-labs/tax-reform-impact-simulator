@@ -41,6 +41,7 @@ class NfseDocument:
     dps_number: str
     competence: date
     issued_at: datetime
+    processed_at: datetime
     environment: str
     emitter_cnpj: str | None
     emitter_cpf: str | None
@@ -66,6 +67,7 @@ class NfseEvent:
     event_id: str
     code: str
     occurred_at: datetime
+    processed_at: datetime
     environment: str
     fields: dict[str, str]
 
@@ -99,6 +101,9 @@ def _xml_parser() -> etree.XMLParser:
         resolve_entities=False,
         load_dtd=False,
         no_network=True,
+        # A árvore fiscal deve reunir o texto antes e depois de comentários e PIs.
+        remove_comments=True,
+        remove_pis=True,
         huge_tree=False,
         recover=False,
     )
@@ -147,6 +152,13 @@ def _required_text(parent: etree._Element, path: str) -> str:
     value = _text(parent, path)
     if value is None:
         raise NfseError(f"Campo obrigatório da NFS-e ausente: {path}.")
+    return value
+
+
+def _instant(parent: etree._Element, field: str) -> datetime:
+    value = datetime.fromisoformat(_required_text(parent, field))
+    if value.utcoffset() is None:
+        raise NfseError(f"Data sem fuso horário em {field}.")
     return value
 
 
@@ -262,7 +274,8 @@ def _document(root: etree._Element) -> NfseDocument:
         dps_series=_required_text(dps, "serie"),
         dps_number=_required_text(dps, "nDPS"),
         competence=date.fromisoformat(_required_text(dps, "dCompet")),
-        issued_at=datetime.fromisoformat(_required_text(dps, "dhEmi")),
+        issued_at=_instant(dps, "dhEmi"),
+        processed_at=_instant(inf, "dhProc"),
         environment=_required_text(dps, "tpAmb"),
         emitter_cnpj=_text(inf, "emit/CNPJ"),
         emitter_cpf=_text(inf, "emit/CPF"),
@@ -323,7 +336,8 @@ def _event(root: etree._Element) -> NfseEvent:
         key=key,
         event_id=event_id,
         code="101101",
-        occurred_at=datetime.fromisoformat(_required_text(ped, "dhEvento")),
+        occurred_at=_instant(ped, "dhEvento"),
+        processed_at=_instant(inf, "dhProc"),
         environment=_required_text(ped, "tpAmb"),
         fields={
             "evento/@versao": root.attrib["versao"],
@@ -373,9 +387,7 @@ def parse_nfse(content: bytes, *, revision: str | None = None) -> NfseDocument |
         suffix = f" (linha {error.line}, {error.type_name})" if error is not None else ""
         raise NfseError(f"XML incompatível com o XSD {revision}{suffix}.") from None
 
-    if revision == NFSE_102_REVISION:
-        group = _element(root, "infNFSe" if root_name == "NFSe" else "infEvento")
-        processed = datetime.fromisoformat(_required_text(group, "dhProc")).date()
-        if processed < date(2026, 12, 8):
-            raise NfseError("Processamento anterior à disponibilização do leiaute nacional 1.02 em produção.")
-    return _document(root) if root_name == "NFSe" else _event(root)
+    record = _document(root) if root_name == "NFSe" else _event(root)
+    if revision == NFSE_102_REVISION and record.processed_at.date() < date(2026, 12, 8):
+        raise NfseError("Processamento anterior à disponibilização do leiaute nacional 1.02 em produção.")
+    return record
